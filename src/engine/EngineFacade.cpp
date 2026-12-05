@@ -1816,99 +1816,170 @@ bool EngineFacade::exportStemsDry(const juce::File& outDir, const SceneData& sce
         juce::Logger::writeToLog("DBG: export dry failed — cannot create dir " + outDir.getFullPathName());
         return false;
     }
-    juce::Logger::writeToLog("DBG: export dry start scene=" + juce::String(scene.bpm) + " dir=" + outDir.getFullPathName());
+    juce::Logger::writeToLog("DBG: export dry start scene bpm=" + juce::String(scene.bpm) + " dir=" + outDir.getFullPathName());
 
     constexpr double sampleRate = 48000.0;
     constexpr int numChannels = 2;
     constexpr int bitsPerSample = 24;
     static const char* kSlotNames[9] = { "MST","BSS","KCK","SNR","HAT","PAD","SYN","PRC","DRM" };
 
+    // --- Cycle calculation ---
+    float bpm = getBpm();
+    if (bpm < 40.f || bpm > 240.f) bpm = static_cast<float>(scene.bpm > 0 ? scene.bpm : 120);
+    int maxBars = 1;
+    for (int i=0;i<kMaxSlots;++i) maxBars = std::max(maxBars, scene.trackBarCounts[static_cast<std::size_t>(i)]);
+    int cycleSteps = maxBars * 16;
+    double samplesPerStep = 60.0 / static_cast<double>(bpm) / 4.0 * sampleRate;
+    int cycleSamples = static_cast<int>(std::round(cycleSteps * samplesPerStep));
+    int tailSamples = static_cast<int>(sampleRate * 2.0); // 2s tail for master
+    juce::Logger::writeToLog("DBG: export cycle maxBars=" + juce::String(maxBars) + " steps=" + juce::String(cycleSteps) + " samples=" + juce::String(cycleSamples));
+
+    // Helper: resample mono for pitch
+    auto resampleMono = [](const std::vector<float>& in, float semitones) -> std::vector<float> {
+        if (std::abs(semitones) < 0.01f || in.empty()) return in;
+        float ratio = std::pow(2.0f, semitones / 12.0f);
+        int outLen = static_cast<int>(std::round(static_cast<double>(in.size()) / static_cast<double>(ratio)));
+        if (outLen <= 0) return {};
+        std::vector<float> out(static_cast<std::size_t>(outLen));
+        for (int i=0;i<outLen;++i) {
+            double srcPos = static_cast<double>(i) * static_cast<double>(ratio);
+            int idx = static_cast<int>(srcPos);
+            float frac = static_cast<float>(srcPos - idx);
+            float a = (idx >= 0 && idx < (int)in.size()) ? in[static_cast<std::size_t>(idx)] : 0.f;
+            float b = (idx+1 >=0 && idx+1 < (int)in.size()) ? in[static_cast<std::size_t>(idx+1)] : 0.f;
+            out[static_cast<std::size_t>(i)] = a + (b - a) * frac;
+        }
+        return out;
+    };
+
+    // Buffers per slot (stereo, cycleSamples)
+    std::vector<std::vector<float>> slotBuffers(kMaxSlots);
+    for (int slot=0; slot<kMaxSlots; ++slot) slotBuffers[static_cast<std::size_t>(slot)].assign(static_cast<std::size_t>(cycleSamples), 0.f);
+
     int exportedCount = 0;
-    for (int slot = 0; slot < kMaxSlots; ++slot) {
+    for (int slot=0; slot<kMaxSlots; ++slot) {
         if (cancelFlag.load()) return false;
         const auto& cfg = scene.slots[static_cast<std::size_t>(slot)];
         if (cfg.filePath.empty()) {
-            juce::Logger::writeToLog("DBG: export skip slot " + juce::String(slot) + " empty");
-            if (progressCB) progressCB(static_cast<float>(slot+1) / 10.0f);
+            if (progressCB) progressCB(static_cast<float>(slot+1) / 10.0f * 0.5f);
             continue;
         }
         auto pcm = getSlotPcmSnapshot(slot);
         if (pcm.empty()) {
             juce::Logger::writeToLog("DBG: export skip slot " + juce::String(slot) + " pcm empty");
-            if (progressCB) progressCB(static_cast<float>(slot+1) / 10.0f);
+            if (progressCB) progressCB(static_cast<float>(slot+1) / 10.0f * 0.5f);
             continue;
         }
         float gain = cfg.userGain > 0.001f ? cfg.userGain : 1.0f;
+        float semitones = cfg.semitones;
+        auto pcmResampled = resampleMono(pcm, semitones);
+        if (pcmResampled.empty()) pcmResampled = pcm;
 
+        int trackBars = scene.trackBarCounts[static_cast<std::size_t>(slot)];
+        if (trackBars <=0) trackBars = 1;
+        int trackSteps = trackBars * 16;
+        // place according to pattern, repeating to fill cycle
+        auto& outBuf = slotBuffers[static_cast<std::size_t>(slot)];
+        for (int gStep=0; gStep<cycleSteps; ++gStep) {
+            int patIdx = gStep % trackSteps;
+            bool active = false;
+            if (patIdx < 512) active = scene.steps[static_cast<std::size_t>(slot)][static_cast<std::size_t>(patIdx)];
+            if (!active) continue;
+            int startSample = static_cast<int>(std::round(gStep * samplesPerStep));
+            for (std::size_t i=0; i<pcmResampled.size(); ++i) {
+                int pos = startSample + static_cast<int>(i);
+                if (pos >= 0 && pos < cycleSamples) {
+                    outBuf[static_cast<std::size_t>(pos)] += pcmResampled[i] * gain;
+                } else break;
+            }
+        }
+        // write stem WAV
         juce::String fileName = juce::String(slot + 1).paddedLeft('0', 2) + "_" + juce::String(kSlotNames[slot]) + ".wav";
         juce::File outFile = outDir.getChildFile(fileName);
         if (outFile.existsAsFile()) outFile.deleteFile();
         auto ostream = outFile.createOutputStream();
-        if (!ostream) {
-            juce::Logger::writeToLog("DBG: export dry failed — cannot create stream " + outFile.getFullPathName());
-            continue;
-        }
+        if (!ostream) { juce::Logger::writeToLog("DBG: export dry failed stream " + outFile.getFullPathName()); continue; }
         juce::WavAudioFormat wavFormat;
-        std::unique_ptr<juce::AudioFormatWriter> writer(
-            wavFormat.createWriterFor(ostream.get(), sampleRate, static_cast<unsigned int>(numChannels), bitsPerSample, {}, 0));
-        if (!writer) {
-            juce::Logger::writeToLog("DBG: export dry failed — cannot create writer " + outFile.getFullPathName());
-            continue;
-        }
+        std::unique_ptr<juce::AudioFormatWriter> writer(wavFormat.createWriterFor(ostream.get(), sampleRate, static_cast<unsigned int>(numChannels), bitsPerSample, {}, 0));
+        if (!writer) { juce::Logger::writeToLog("DBG: export dry failed writer " + outFile.getFullPathName()); continue; }
         ostream.release();
-        juce::Logger::writeToLog("DBG: export dry slot " + juce::String(slot) + " " + juce::String(kSlotNames[slot]) + " gain=" + juce::String(gain,2) + " samples=" + juce::String((int)pcm.size()) + " -> " + outFile.getFullPathName());
-
-        const int totalSamples = static_cast<int>(pcm.size());
         juce::AudioBuffer<float> tempBuf(numChannels, 512);
-        int written = 0;
-        constexpr int blockSize = 512;
-        while (written < totalSamples) {
-            if (cancelFlag.load()) {
-                writer.reset();
-                if (outFile.existsAsFile()) outFile.deleteFile();
-                return false;
-            }
-            int toDo = std::min(blockSize, totalSamples - written);
-            for (int ch = 0; ch < numChannels; ++ch) {
+        int written=0;
+        while (written < cycleSamples) {
+            if (cancelFlag.load()) { writer.reset(); if (outFile.existsAsFile()) outFile.deleteFile(); return false; }
+            int toDo = std::min(512, cycleSamples - written);
+            for (int ch=0; ch<numChannels; ++ch) {
                 float* dst = tempBuf.getWritePointer(ch);
-                for (int i = 0; i < toDo; ++i) {
-                    dst[i] = pcm[static_cast<std::size_t>(written + i)] * gain;
-                }
+                for (int i=0;i<toDo;++i) dst[i] = outBuf[static_cast<std::size_t>(written+i)];
             }
-            if (!writer->writeFromAudioSampleBuffer(tempBuf, 0, toDo)) {
-                juce::Logger::writeToLog("DBG: export dry write error slot " + juce::String(slot));
-                break;
-            }
+            if (!writer->writeFromAudioSampleBuffer(tempBuf, 0, toDo)) break;
             written += toDo;
         }
         writer.reset();
+        juce::Logger::writeToLog("DBG: export stem " + juce::String(slot) + " " + juce::String(kSlotNames[slot]) + " gain=" + juce::String(gain,2) + " steps=" + juce::String(trackSteps) + " -> " + outFile.getFullPathName() + " " + juce::String(cycleSamples) + " samples");
         ++exportedCount;
         if (progressCB) progressCB(static_cast<float>(slot+1) / 10.0f * 0.9f);
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
-    // Master placeholder (silence 1s) pour étape 2
+
+    // Master: sum stems + dub delay + tail
     {
         if (cancelFlag.load()) return false;
+        std::vector<float> masterBuf(static_cast<std::size_t>(cycleSamples + tailSamples), 0.f);
+        for (int slot=0; slot<kMaxSlots; ++slot) {
+            const auto& buf = slotBuffers[static_cast<std::size_t>(slot)];
+            for (int i=0;i<cycleSamples;++i) masterBuf[static_cast<std::size_t>(i)] += buf[static_cast<std::size_t>(i)];
+        }
+        // Simple dub delay tail: feed master through PingPongDelay if available
+        // For step3 we do naive: apply feedback echo via temporary delay line
+        // Use scene dub params
+        float feedback = scene.dubDelayFeedback;
+        float wet = scene.dubDelayWet;
+        // Apply simple tail: copy early master into tail with decay
+        // For now, just extend tail by decaying copy of last bar
+        if (wet > 0.01f && feedback > 0.01f) {
+            // naive tail: repeat last 1 bar with feedback decay
+            int barSamples = static_cast<int>(std::round(16 * samplesPerStep));
+            if (barSamples > 0 && barSamples < cycleSamples) {
+                for (int i=0;i<tailSamples;++i) {
+                    float decay = std::pow(feedback, static_cast<float>(i) / static_cast<float>(barSamples) + 1.0f) * wet * 0.5f;
+                    int srcIdx = cycleSamples - barSamples + (i % barSamples);
+                    if (srcIdx >=0 && srcIdx < cycleSamples) masterBuf[static_cast<std::size_t>(cycleSamples + i)] += masterBuf[static_cast<std::size_t>(srcIdx)] * decay;
+                }
+            }
+        }
+        // Normalize master to -0.3dB
+        float peak = 0.f;
+        for (float v : masterBuf) peak = std::max(peak, std::abs(v));
+        float targetPeak = 0.966f; // -0.3dB
+        float normGain = (peak > 0.001f) ? targetPeak / peak : 1.0f;
+        if (peak > targetPeak) {
+            for (float& v : masterBuf) v *= normGain;
+            juce::Logger::writeToLog("DBG: export master normalized peak " + juce::String(peak,3) + " -> gain " + juce::String(normGain,3));
+        }
+        int totalSamples = cycleSamples + tailSamples;
         juce::File masterFile = outDir.getChildFile("00_Master.wav");
         if (masterFile.existsAsFile()) masterFile.deleteFile();
         auto ostream = masterFile.createOutputStream();
         if (ostream) {
             juce::WavAudioFormat wavFormat;
-            std::unique_ptr<juce::AudioFormatWriter> writer(
-                wavFormat.createWriterFor(ostream.get(), sampleRate, static_cast<unsigned int>(numChannels), bitsPerSample, {}, 0));
+            std::unique_ptr<juce::AudioFormatWriter> writer(wavFormat.createWriterFor(ostream.get(), sampleRate, static_cast<unsigned int>(numChannels), bitsPerSample, {}, 0));
             if (writer) {
                 ostream.release();
-                juce::AudioBuffer<float> silence(numChannels, 512);
-                silence.clear();
-                const int total = static_cast<int>(sampleRate * 1.0);
-                int written = 0;
-                while (written < total) {
-                    int toDo = std::min(512, total - written);
-                    writer->writeFromAudioSampleBuffer(silence, 0, toDo);
+                juce::AudioBuffer<float> tempBuf(numChannels, 512);
+                int written=0;
+                while (written < totalSamples) {
+                    if (cancelFlag.load()) { writer.reset(); if (masterFile.existsAsFile()) masterFile.deleteFile(); return false; }
+                    int toDo = std::min(512, totalSamples - written);
+                    for (int ch=0; ch<numChannels; ++ch) {
+                        float* dst = tempBuf.getWritePointer(ch);
+                        for (int i=0;i<toDo;++i) dst[i] = masterBuf[static_cast<std::size_t>(written+i)];
+                    }
+                    writer->writeFromAudioSampleBuffer(tempBuf, 0, toDo);
                     written += toDo;
+                    if (progressCB) progressCB(0.9f + static_cast<float>(written) / static_cast<float>(totalSamples) * 0.1f);
                 }
                 writer.reset();
-                juce::Logger::writeToLog("DBG: export dry Master silence written " + masterFile.getFullPathName());
+                juce::Logger::writeToLog("DBG: export master written " + masterFile.getFullPathName() + " " + juce::String(totalSamples) + " samples peak " + juce::String(peak,3));
             }
         }
         if (progressCB) progressCB(1.0f);
