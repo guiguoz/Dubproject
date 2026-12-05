@@ -1243,19 +1243,15 @@ void MainComponent::doAutosave()
 // ─── v28 Export Stems/Master (ét.1 : placeholder 1s silence) ─────────────────
 void MainComponent::doExportStems()
 {
+    juce::Logger::writeToLog("DBG: doExportStems clicked scene=" + juce::String(facade_.currentSceneIdx()));
     // Snapshot sceneIdx en message thread (garde-fou : pas de captureCurrentScene)
     const int sceneIdx = facade_.currentSceneIdx();
+    // Étape 1 diag : bypass FileChooser (qui ne s'affiche pas sur certains setups) → Desktop/ExportTest direct
+    juce::File outDir = juce::File::getSpecialLocation(juce::File::userDesktopDirectory).getChildFile("ExportTest");
+    juce::Logger::writeToLog("DBG: export target dir=" + outDir.getFullPathName());
 
-    auto chooser = std::make_shared<juce::FileChooser>(
-        "Choose Export Folder", juce::File::getSpecialLocation(juce::File::userDesktopDirectory), "");
-
-    chooser->launchAsync(
-        juce::FileBrowserComponent::canSelectDirectories | juce::FileBrowserComponent::openMode,
-        [this, chooser, sceneIdx](const juce::FileChooser& fc)
-        {
-            const auto results = fc.getResults();
-            if (results.isEmpty()) return;
-            juce::File outDir = results[0];
+    auto launchExport = [this, outDir, sceneIdx]() {
+        juce::File dir = outDir;
             // Pour l'étape 1 on écrit directement dans le dossier choisi (test ExportTest)
             // Étape 2+ créera un sous-dossier ProjectName_Snn
 
@@ -1292,10 +1288,11 @@ void MainComponent::doExportStems()
                 int sceneIdx;
             };
 
-            ExportThread thread(facade_, outDir, sceneIdx);
-            juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + outDir.getFullPathName());
+            ExportThread thread(facade_, dir, sceneIdx);
+            juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + dir.getFullPathName());
             thread.launchThread();
-        });
+        };
+    launchExport();
 }
 
 void MainComponent::applyProjectData(const project::ProjectData& data)
