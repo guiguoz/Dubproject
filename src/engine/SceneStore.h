@@ -37,6 +37,8 @@ struct SlotConfig {
 // ─────────────────────────────────────────────────────────────────────────────
 struct SceneData {
     SlotConfig  slots[kMaxSlots];
+    std::array<bool, kMaxSlots> isGainManual = {};
+    bool        isSerumGainManual = false;
     int         bpm            = 120;
     std::string name;
 

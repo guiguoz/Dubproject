@@ -362,6 +362,8 @@ MainComponent::MainComponent()
     {
         auto& sc = editableSceneSlot(slot);
         sc.slots[static_cast<std::size_t>(slot)].userGain = userGain;
+        sc.isGainManual[static_cast<std::size_t>(slot)] = true;
+        stepSeqPanel_->setSlotGainManual(slot, true);
         facade_.setSlotGain(slot, userGain);
         syncMirrorFrom(facade_.currentSceneIdx());
     };
@@ -413,7 +415,12 @@ MainComponent::MainComponent()
                     MT::LOOP, MT::BASS, MT::KICK, MT::SNARE, MT::HIHAT,
                     MT::PAD, MT::SYNTH, MT::PERC, MT::LOOP,
                 };
-                const auto& sc = sceneStore_.getScene(facade_.currentSceneIdx());
+                auto& sc = sceneStore_.getScene(facade_.currentSceneIdx());
+                // v27 : revert libère les faders manuels (prochain AI pourra écraser)
+                sc.isGainManual.fill(false);
+                sc.isSerumGainManual = false;
+                for (int i = 0; i < 9; ++i) stepSeqPanel_->setSlotGainManual(i, false);
+                syncMirrorFrom(facade_.currentSceneIdx());
                 for (int i = 0; i < 9; ++i)
                 {
                     const auto& sl    = sc.slots[static_cast<std::size_t>(i)];
@@ -470,6 +477,7 @@ MainComponent::MainComponent()
                     const auto si = static_cast<std::size_t>(i);
                     if (resolved.slots[si].filePath.empty()) continue;  // §11-P2 : pas de barrière sur slot vide
                     auto& sc = editableSceneSlot(i);
+                    if (sc.isGainManual[si]) continue; // v27 : fader manuel bloque l'AI
                     sc.slots[si].gain     = ms.gain;
                     sc.slots[si].userGain = ms.gain;
                     stepSeqPanel_->setSlotVolume(i, ms.gain);
@@ -482,11 +490,18 @@ MainComponent::MainComponent()
             // Déclenché une seule fois par run magic mix — n'écrase pas les réglages manuels.
             if (serumHost_.isLoaded() && serumMixFeatures_.rms > 0.01f)
             {
-                constexpr float kSerumTargetRms = 0.20f;
-                const float normGain = juce::jlimit(0.2f, 3.0f,
-                    kSerumTargetRms / (serumMixFeatures_.rms + 1e-6f));
-                serumUserGain_.store(normGain, std::memory_order_relaxed);
-                sceneStore_.getScene(facade_.currentSceneIdx()).serumGain = normGain;
+                auto& scSerum = sceneStore_.getScene(facade_.currentSceneIdx());
+                if (scSerum.isSerumGainManual) { /* manuel bloque AI */ }
+                else {
+                    constexpr float kSerumTargetRms = 0.18f;
+                    int activeCount = 0;
+                    for (const auto& sl : scSerum.slots) if (!sl.filePath.empty()) ++activeCount;
+                    const float dScale = (activeCount >= 6) ? 0.95f : (activeCount <= 2) ? 1.15f : (activeCount >= 4) ? 1.05f : 1.10f;
+                    const float normGain = juce::jlimit(0.2f, 3.0f,
+                        (kSerumTargetRms * dScale) / (serumMixFeatures_.rms + 1e-6f));
+                    serumUserGain_.store(normGain, std::memory_order_relaxed);
+                    scSerum.serumGain = normGain;
+                }
             }
         }
 
@@ -2571,12 +2586,25 @@ void MainComponent::applyMappingValue(midi::MappingTarget t, float rawValue)
         break;
     case MT::SerumGain:
         serumUserGain_.store(v, std::memory_order_relaxed);
+        {
+            auto& sc = editableSceneLevel();
+            sc.serumGain = v;
+            sc.isSerumGainManual = true;
+            syncMirrorFrom(facade_.currentSceneIdx());
+        }
         break;
     case MT::Slot0Gain: case MT::Slot1Gain: case MT::Slot2Gain: case MT::Slot3Gain:
     case MT::Slot4Gain: case MT::Slot5Gain: case MT::Slot6Gain: case MT::Slot7Gain:
     {
         const int slot = static_cast<int>(t) - static_cast<int>(MT::Slot0Gain);
         facade_.setSlotGain(slot, v);
+        {
+            auto& sc = editableSceneSlot(slot);
+            sc.slots[static_cast<std::size_t>(slot)].userGain = v;
+            sc.isGainManual[static_cast<std::size_t>(slot)] = true;
+            stepSeqPanel_->setSlotGainManual(slot, true);
+            syncMirrorFrom(facade_.currentSceneIdx());
+        }
         break;
     }
     case MT::DubDelayTone:
@@ -3129,6 +3157,7 @@ void MainComponent::applyScene(int idx, int fromIdx)
         facade_.setSlotGain          (i, targetGain);
         stepSeqPanel_->setSlotMuted  (i, sc.slots[i].muted);
         stepSeqPanel_->setSlotVolume (i, sc.slots[sidx].userGain);
+        stepSeqPanel_->setSlotGainManual(i, sc.isGainManual[sidx]);
         stepSeqPanel_->setSlotPitchOffset(i, sc.slots[sidx].semitones);
         for (int s = 0; s < numSteps; ++s)
             stepSeqPanel_->setStepState(i, s, sc.steps[sidx][static_cast<std::size_t>(s)]);
@@ -3361,6 +3390,7 @@ void MainComponent::refreshSceneEditorFromDefinition(int sceneIndex) noexcept
         // Slot non vide avec enveloppe : conserver la waveform déjà affichée.
         stepSeqPanel_->setSlotMuted      (i, sl.muted);
         stepSeqPanel_->setSlotVolume     (i, sl.userGain);
+        stepSeqPanel_->setSlotGainManual (i, sc.isGainManual[sz]);
         stepSeqPanel_->setSlotPitchOffset(i, sl.semitones);
 
         const int ov   = sc.playModeOverrides[sz];

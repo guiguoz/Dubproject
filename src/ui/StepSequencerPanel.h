@@ -367,6 +367,21 @@ public:
                 static_cast<double>(v), juce::dontSendNotification);
     }
 
+    void setSlotGainManual(int slot, bool manual)
+    {
+        if (slot < 0 || slot >= 9) return;
+        const auto idx = static_cast<std::size_t>(slot);
+        slotGainManual_[idx] = manual;
+        // contour orange : thumb orange vif si manuel, sinon couleur piste
+        const auto col = manual ? juce::Colour(0xFFFF8C00)
+                                : trackColour(slot).withAlpha(0.7f);
+        volSliders_[idx].setColour(juce::Slider::thumbColourId, col);
+        volSliders_[idx].setColour(juce::Slider::trackColourId,
+                                   manual ? juce::Colour(0xFFFF8C00).withAlpha(0.35f)
+                                          : trackColour(slot).withAlpha(0.5f));
+        volSliders_[idx].repaint();
+    }
+
     void setSwing(float v)
     {
         swingSlider_.setValue(static_cast<double>(juce::jlimit(0.f, 1.f, v)),
@@ -1493,6 +1508,7 @@ private:
     std::array<NeonButton,       9> editBtns_;        // opens waveform editor
     std::array<NeonButton,       9> muteBtns_;
     std::array<juce::Slider,     9> volSliders_;
+    std::array<bool,             9> slotGainManual_ = {};
     std::array<NeonButton,       9> soloBtns_;        // solo: seule piste audible
     int trackStepCounts_[9] = { 16,16,16,16,16,16,16,16,16 };
     juce::TextButton stepBtns_[9][32];
