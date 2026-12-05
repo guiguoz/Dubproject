@@ -306,6 +306,7 @@ private:
     void doLoadProject();
     void openAudioSettings();
     void doAutosave();
+    void doExportStems(); // v28 — Export Stems/Master
 
     // Scene management
     enum class CaptureReason : uint8_t { UserAction = 0, Save = 1 };

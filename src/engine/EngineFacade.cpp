@@ -1720,6 +1720,74 @@ void EngineFacade::stopAllSlots(StopMode /*mode*/) noexcept
     pendingStops_.fetch_or(kAllSlots, std::memory_order_release);
 }
 
+// ─── Export Stems/Master (v28, étape 1 : placeholder) ───────────────────────
+
+bool EngineFacade::exportStemsPlaceholder(const juce::File& outDir, int sceneIdx,
+                                          std::atomic<bool>& cancelFlag,
+                                          std::function<void(float)> progressCB) noexcept
+{
+    if (cancelFlag.load()) return false;
+    juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4");
+
+    if (!outDir.exists()) {
+        if (!outDir.createDirectory()) {
+            juce::Logger::writeToLog("DBG: export failed — cannot create dir " + outDir.getFullPathName());
+            return false;
+        }
+    }
+
+    constexpr double sampleRate = 48000.0;
+    constexpr int numChannels = 2;
+    constexpr int bitsPerSample = 24;
+    constexpr int numSamples = static_cast<int>(sampleRate * 1.0); // 1s silence
+
+    juce::File outFile = outDir.getChildFile("00_Master.wav");
+    if (outFile.existsAsFile()) outFile.deleteFile();
+
+    auto ostream = outFile.createOutputStream();
+    if (ostream == nullptr) {
+        juce::Logger::writeToLog("DBG: export failed — cannot create output stream");
+        return false;
+    }
+
+    juce::WavAudioFormat wavFormat;
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wavFormat.createWriterFor(ostream.get(), sampleRate, static_cast<unsigned int>(numChannels),
+                                  bitsPerSample, {}, 0));
+    if (writer == nullptr) {
+        juce::Logger::writeToLog("DBG: export failed — cannot create WAV writer");
+        return false;
+    }
+    ostream.release(); // writer owns it
+
+    juce::AudioBuffer<float> buffer(numChannels, 512);
+    buffer.clear();
+
+    int written = 0;
+    constexpr int blockSize = 512;
+    while (written < numSamples) {
+        if (cancelFlag.load()) {
+            juce::Logger::writeToLog("DBG: export cancelled at " + juce::String((float)written / (float)numSamples * 100.0f, 1) + "%");
+            writer.reset();
+            if (outFile.existsAsFile()) outFile.deleteFile();
+            return false;
+        }
+        const int toDo = std::min(blockSize, numSamples - written);
+        // silence block — already cleared
+        if (!writer->writeFromAudioSampleBuffer(buffer, 0, toDo)) {
+            juce::Logger::writeToLog("DBG: export failed — write error");
+            return false;
+        }
+        written += toDo;
+        if (progressCB) progressCB(static_cast<float>(written) / static_cast<float>(numSamples));
+        // simulate work — 5ms per block to make progress visible (total ~ 0.5s)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    writer.reset(); // flush & close
+    juce::Logger::writeToLog("DBG: export done — " + outFile.getFullPathName() + " (" + juce::String(numSamples) + " samples)");
+    return true;
+}
+
 // ─── Playhead / séquenceur (pour l'UI) ─────────────────────────────────────
 
 int32_t EngineFacade::getCurrentStep() const noexcept

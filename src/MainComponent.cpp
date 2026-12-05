@@ -1138,6 +1138,8 @@ void MainComponent::showFilesMenu()
     menu.addItem(3, "Save Project");
     menu.addSeparator();
     menu.addItem(4, "Audio Settings");
+    menu.addSeparator();
+    menu.addItem(5, "Export Stems/Master...");
 
     menu.showMenuAsync(
         juce::PopupMenu::Options()
@@ -1151,6 +1153,7 @@ void MainComponent::showFilesMenu()
                 case 2: doLoadProject();     break;
                 case 3: saveProject();       break;
                 case 4: openAudioSettings(); break;
+                case 5: doExportStems();     break;
                 default: break;
             }
         });
@@ -1235,6 +1238,64 @@ void MainComponent::doAutosave()
         "autosave." + juce::String(autosaveSlot_) + ".saxfx"));
     autosaveSlot_     = (autosaveSlot_ + 1) % 3;
     autosaveFadeTimer_ = 120;
+}
+
+// ─── v28 Export Stems/Master (ét.1 : placeholder 1s silence) ─────────────────
+void MainComponent::doExportStems()
+{
+    // Snapshot sceneIdx en message thread (garde-fou : pas de captureCurrentScene)
+    const int sceneIdx = facade_.currentSceneIdx();
+
+    auto chooser = std::make_shared<juce::FileChooser>(
+        "Choose Export Folder", juce::File::getSpecialLocation(juce::File::userDesktopDirectory), "");
+
+    chooser->launchAsync(
+        juce::FileBrowserComponent::canSelectDirectories | juce::FileBrowserComponent::openMode,
+        [this, chooser, sceneIdx](const juce::FileChooser& fc)
+        {
+            const auto results = fc.getResults();
+            if (results.isEmpty()) return;
+            juce::File outDir = results[0];
+            // Pour l'étape 1 on écrit directement dans le dossier choisi (test ExportTest)
+            // Étape 2+ créera un sous-dossier ProjectName_Snn
+
+            struct ExportThread : public juce::ThreadWithProgressWindow
+            {
+                ExportThread(engine::EngineFacade& f, juce::File d, int s)
+                    : juce::ThreadWithProgressWindow("Exporting Stems/Master...", true, true),
+                      facade(f), outDir(std::move(d)), sceneIdx(s) {}
+                void run() override
+                {
+                    setProgress(-1.0); // busy
+                    std::atomic<bool> cancel{false};
+                    auto progressCB = [this, &cancel](float p)
+                    {
+                        if (threadShouldExit()) cancel.store(true);
+                        setProgress(p);
+                        setStatusMessage("Rendering 00_Master.wav... " + juce::String(int(p*100)) + "%");
+                    };
+                    bool ok = facade.exportStemsPlaceholder(outDir, sceneIdx, cancel, progressCB);
+                    juce::MessageManager::callAsync([ok, outDir]
+                    {
+                        if (ok)
+                            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
+                                "Export terminé",
+                                "Fichier créé :\n" + outDir.getChildFile("00_Master.wav").getFullPathName());
+                        else
+                            juce::Logger::writeToLog("DBG: export cancelled or failed");
+                    });
+                }
+                engine::EngineFacade& facade;
+                juce::File outDir;
+                int sceneIdx;
+            };
+
+            auto* thread = new ExportThread(facade_, outDir, sceneIdx);
+            thread->launchThread();
+            // ThreadWithProgressWindow se détruit seul à la fermeture (ou leak 1 instance — acceptable diag-only)
+            // Pour éviter leak, on laisse JUCE gérer la fenêtre ; pas de delete explicite ici en étape 1.
+            juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + outDir.getFullPathName());
+        });
 }
 
 void MainComponent::applyProjectData(const project::ProjectData& data)

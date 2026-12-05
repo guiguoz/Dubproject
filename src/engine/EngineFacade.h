@@ -328,6 +328,13 @@ public:
     // ── DubDelay (accès direct à l'objet porté) ───────────────────────────────
     fx::PingPongDelay& delay() noexcept { return graph_.delay(); }
 
+    // ── Export Stems/Master (v28, étape 1 : placeholder 1s silence) ──────────
+    // Écrit 00_Master.wav 24/48 1s silence dans outDir, notifie progress [0..1].
+    // Retourne false si annulé ou erreur I/O. Worker thread uniquement.
+    bool exportStemsPlaceholder(const juce::File& outDir, int sceneIdx,
+                                std::atomic<bool>& cancelFlag,
+                                std::function<void(float)> progressCB) noexcept;
+
     // ── Entrée externe (EWI/sax dry) ──────────────────────────────────────────
     // Gain du bus d'entrée dry. Rendu via graph_.processBlock(extInL/R).
     void setInputGain(float g) noexcept { graph_.setInputGain(g); }
