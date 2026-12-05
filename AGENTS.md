@@ -129,7 +129,7 @@ un crossfade. `CrossfadeProfile { int durationMs; CrossfadeCurve curve; }` est a
 **PingPongDelay morphing** : `SceneStore::startDubDelayMorph(from, to, 4000f)` démarre
 un morphing de 4 s des paramètres delay (feedback, wet, tone, drive) entre deux scènes.
 `updateMorph()` avance le compteur (tick 33 ms depuis `timerCallback`). Params stockés dans `SceneData`
-et persistés dans `.saxfx` v20 (`dubDelayFeedback/Wet/Tone/Drive` par scène).
+et persistés dans `.saxfx` v20 (`dubDelayFeedback/Wet/Tone/Drive` par scène), v27 (`isGainManual/isSerumGainManual`).
 
 ## Zone info musicale (au-dessus du step sequencer)
 
@@ -157,7 +157,7 @@ Deux panneaux ajoutés (`kInfoZoneH = 180 px`) :
 
 ## Format projet `.saxfx`
 
-- Ecriture actuelle : **`version: 20`** (entier JSON). Chargement : migrations depuis v1+ dans `ProjectLoader::load`.
+- Ecriture actuelle : **`version: 27`** (entier JSON). Chargement : migrations depuis v1+ dans `ProjectLoader::load` (v27 = volumes manuels).
 - Détail des clés : [docs/project-format.md](docs/project-format.md). **Source de vérité** : `ProjectLoader.cpp` + `ProjectData.h`.
 
 ## Tests
