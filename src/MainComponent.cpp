@@ -1282,9 +1282,9 @@ void MainComponent::doExportStems()
     const int sceneIdx = facade_.currentSceneIdx();
     juce::File outDir = juce::File::getSpecialLocation(juce::File::userDesktopDirectory).getChildFile("ExportTest");
     juce::Logger::writeToLog("DBG: export target dir=" + outDir.getFullPathName());
-    ExportStemsThread thread(facade_, outDir, sceneIdx);
     juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + outDir.getFullPathName());
-    thread.runThread();
+    auto* thread = new ExportStemsThread(facade_, outDir, sceneIdx);
+    thread->launchThread();
 }
 
 void MainComponent::applyProjectData(const project::ProjectData& data)
