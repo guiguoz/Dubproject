@@ -1774,6 +1774,20 @@ void MainComponent::loadSerumPlugin(const juce::String& vst3Path)
             + juce::String(latency * 1000.0 / currentSampleRate_, 1) + " ms)"
             + (latency > 0 ? " — no compensation" : ""));
         openSerumEditor();
+        // v18 deferred restore — applyProjectData couldn’t (host not loaded at that time)
+        const auto& sc = sceneStore_.getScene(facade_.currentSceneIdx());
+        if (!sc.serumState.empty()) {
+            juce::MemoryBlock block;
+            if (block.fromBase64Encoding(juce::String(sc.serumState)))
+                serumHost_.setState(block.getData(), static_cast<int>(block.getSize()));
+        }
+        if (!sc.serumPresetName.empty()) {
+            currentPresetName_ = juce::String(sc.serumPresetName);
+            serumHost_.setPresetNameManual(currentPresetName_);
+        } else {
+            serumHost_.clearManualPresetName();
+        }
+        if (!serumZone_.isEmpty()) repaint(serumZone_);
     }
     else
     {
