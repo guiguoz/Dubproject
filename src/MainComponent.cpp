@@ -6,6 +6,41 @@
 #include <cmath>
 #include <memory>
 
+namespace {
+struct ExportStemsThread : public juce::ThreadWithProgressWindow
+{
+    ExportStemsThread(engine::EngineFacade& f, juce::File d, int s)
+        : juce::ThreadWithProgressWindow("Exporting Stems/Master...", true, true),
+          facade(f), outDir(std::move(d)), sceneIdx(s) {}
+    void run() override
+    {
+        setProgress(-1.0);
+        std::atomic<bool> cancel{false};
+        auto progressCB = [this, &cancel](float p)
+        {
+            if (threadShouldExit()) cancel.store(true);
+            setProgress(p);
+            setStatusMessage("Rendering 00_Master.wav... " + juce::String(int(p*100)) + "%");
+        };
+        juce::File localOut = outDir;
+        bool ok = facade.exportStemsPlaceholder(localOut, sceneIdx, cancel, progressCB);
+        juce::File capturedOut = localOut;
+        juce::MessageManager::callAsync([ok, capturedOut]
+        {
+            if (ok)
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
+                    "Export termine",
+                    juce::String("Fichier cree :\n") + capturedOut.getChildFile("00_Master.wav").getFullPathName());
+            else
+                juce::Logger::writeToLog("DBG: export cancelled or failed");
+        });
+    }
+    engine::EngineFacade& facade;
+    juce::File outDir;
+    int sceneIdx;
+};
+} // namespace
+
 //==============================================================================
 MainComponent::MainComponent()
 {
@@ -1244,55 +1279,12 @@ void MainComponent::doAutosave()
 void MainComponent::doExportStems()
 {
     juce::Logger::writeToLog("DBG: doExportStems clicked scene=" + juce::String(facade_.currentSceneIdx()));
-    // Snapshot sceneIdx en message thread (garde-fou : pas de captureCurrentScene)
     const int sceneIdx = facade_.currentSceneIdx();
-    // Étape 1 diag : bypass FileChooser (qui ne s'affiche pas sur certains setups) → Desktop/ExportTest direct
     juce::File outDir = juce::File::getSpecialLocation(juce::File::userDesktopDirectory).getChildFile("ExportTest");
     juce::Logger::writeToLog("DBG: export target dir=" + outDir.getFullPathName());
-
-    auto launchExport = [this, outDir, sceneIdx]() {
-        juce::File dir = outDir;
-            // Pour l'étape 1 on écrit directement dans le dossier choisi (test ExportTest)
-            // Étape 2+ créera un sous-dossier ProjectName_Snn
-
-            struct ExportThread : public juce::ThreadWithProgressWindow
-            {
-                ExportThread(engine::EngineFacade& f, juce::File d, int s)
-                    : juce::ThreadWithProgressWindow("Exporting Stems/Master...", true, true),
-                      facade(f), outDir(std::move(d)), sceneIdx(s) {}
-                void run() override
-                {
-                    setProgress(-1.0); // busy
-                    std::atomic<bool> cancel{false};
-                    auto progressCB = [this, &cancel](float p)
-                    {
-                        if (threadShouldExit()) cancel.store(true);
-                        setProgress(p);
-                        setStatusMessage("Rendering 00_Master.wav... " + juce::String(int(p*100)) + "%");
-                    };
-                    juce::File localOut = outDir;
-                    bool ok = facade.exportStemsPlaceholder(localOut, sceneIdx, cancel, progressCB);
-                    juce::File capturedOut = localOut;
-                    juce::MessageManager::callAsync([ok, capturedOut]
-                    {
-                        if (ok)
-                            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
-                                "Export termine",
-                                juce::String("Fichier cree :\n") + capturedOut.getChildFile("00_Master.wav").getFullPathName());
-                        else
-                            juce::Logger::writeToLog("DBG: export cancelled or failed");
-                    });
-                }
-                engine::EngineFacade& facade;
-                juce::File outDir;
-                int sceneIdx;
-            };
-
-            ExportThread thread(facade_, dir, sceneIdx);
-            juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + dir.getFullPathName());
-            thread.runThread();
-        };
-    launchExport();
+    ExportStemsThread thread(facade_, outDir, sceneIdx);
+    juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + outDir.getFullPathName());
+    thread.runThread();
 }
 
 void MainComponent::applyProjectData(const project::ProjectData& data)
