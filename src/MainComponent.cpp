@@ -482,9 +482,13 @@ MainComponent::MainComponent()
             // Déclenché une seule fois par run magic mix — n'écrase pas les réglages manuels.
             if (serumHost_.isLoaded() && serumMixFeatures_.rms > 0.01f)
             {
-                constexpr float kSerumTargetRms = 0.20f;
+                constexpr float kSerumTargetRms = 0.18f;
+                const auto& scSerum = sceneStore_.getScene(facade_.currentSceneIdx());
+                int activeCount = 0;
+                for (const auto& sl : scSerum.slots) if (!sl.filePath.empty()) ++activeCount;
+                const float dScale = (activeCount >= 6) ? 0.95f : (activeCount <= 2) ? 1.15f : (activeCount >= 4) ? 1.05f : 1.10f;
                 const float normGain = juce::jlimit(0.2f, 3.0f,
-                    kSerumTargetRms / (serumMixFeatures_.rms + 1e-6f));
+                    (kSerumTargetRms * dScale) / (serumMixFeatures_.rms + 1e-6f));
                 serumUserGain_.store(normGain, std::memory_order_relaxed);
                 sceneStore_.getScene(facade_.currentSceneIdx()).serumGain = normGain;
             }
@@ -1599,35 +1603,17 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                     }
                 }
 
-                // Target RMS — volontairement en dessous du sampler pour ne pas masquer
-                float targetRms;
-                switch (serumContentType_.load(std::memory_order_relaxed))
-                {
-                    case engine::analysis::ContentCategory::BASS:  targetRms = 0.055f; break; // ~-25 dBFS
-                    case engine::analysis::ContentCategory::PAD:   targetRms = 0.063f; break; // ~-24 dBFS
-                    default:                            targetRms = 0.075f; break; // ~-22 dBFS (SYNTH/lead)
-                }
-
-                // Measure Serum RMS this block
+                // Measure Serum RMS this block — pour AutoMix duck temps réel
                 float sumSq = 0.f;
                 for (int i = 0; i < numSamples; ++i)
                     sumSq += (sL[i] * sL[i] + sR[i] * sR[i]) * 0.5f;
                 const float serumRms = std::sqrt(sumSq / static_cast<float>(numSamples));
 
-                // Gain rider: drive toward targetRms, duck when sampler is loud
-                float targetGain = (serumRms > 0.001f) ? targetRms / serumRms : 1.f;
-                const float mixRms = facade_.getMasterRms();
-                if (mixRms > 0.08f)
-                    targetGain *= std::max(0.5f, 1.f - (mixRms - 0.08f) * 2.5f);
-                // Clamp serré : pas de boost gratuit au-dessus de l'unité
-                targetGain = std::clamp(targetGain, 0.25f, 1.0f);
-
-                // EMA smooth (~150 ms) — prevents gain pumping
-                static constexpr float kAlpha = 0.997f;
-                const float prevG = serumGainSmooth_.load(std::memory_order_relaxed);
-                const float newG  = kAlpha * prevG + (1.f - kAlpha) * targetGain;
-                serumGainSmooth_.store(newG, std::memory_order_relaxed);
-                const float g = newG * serumUserGain_.load(std::memory_order_relaxed);
+                // P0: suppression rider — un seul gain serumUserGain_ (magic mix), pas de EMA/duck mixRms
+                facade_.setSerumContext(serumMixFeatures_.rms, serumMixFeatures_.spectralCentroid,
+                                        serumMixFeatures_.midFrac, serumMixFeatures_.highFrac,
+                                        serumContentTypeForMix(), serumHost_.isLoaded());
+                const float g = serumUserGain_.load(std::memory_order_relaxed);
 
                 // Garder les pointeurs pour le bus Serum du moteur V2.
                 serumMixL = sL;
@@ -1701,8 +1687,7 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                 const auto& sb = serumHost_.getOutputBuffer();
                 serumL = sb.getReadPointer(0);
                 serumR = sb.getReadPointer(1);
-                serumGain = serumGainSmooth_.load(std::memory_order_relaxed)
-                           * serumUserGain_.load(std::memory_order_relaxed);
+                serumGain = serumUserGain_.load(std::memory_order_relaxed);
             }
             facade_.processBlock(left, left, numSamples,
                                  v2InputScratchL_.data(), v2InputScratchR_.data(),

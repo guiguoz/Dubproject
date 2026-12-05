@@ -179,7 +179,7 @@ private:
 
     std::atomic<bool>  loaded_            { false };
     std::atomic<bool>  processingEnabled_ { false };
-    std::atomic<float> outputGain_        { 0.5f };
+    std::atomic<float> outputGain_        { 1.0f };
 
     // AudioProcessorListener — message thread only
     void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override
