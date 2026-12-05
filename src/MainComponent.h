@@ -243,6 +243,7 @@ private:
     std::atomic<float> currentRmsLevel_{0.0f};
     std::atomic<float> currentOutputRmsLevel_{0.0f};
     std::atomic<float> outputGain_     {1.0f};
+    std::atomic<int>   startupFadeLeft_{0};
     double             currentSampleRate_{0.0};
     int                currentBufferSize_{0};
 
