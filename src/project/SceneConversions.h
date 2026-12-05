@@ -13,6 +13,7 @@ inline SceneSaveData toSaveData(const engine::SceneData& src)
     dst.bpm              = static_cast<float>(src.bpm);
     dst.trackBarCounts   = src.trackBarCounts;
     dst.serumGain        = src.serumGain;
+    dst.isSerumGainManual= src.isSerumGainManual;
     dst.serumState       = src.serumState;
     dst.serumPresetName  = src.serumPresetName;
     dst.dubDelayFeedback = src.dubDelayFeedback;
@@ -27,6 +28,7 @@ inline SceneSaveData toSaveData(const engine::SceneData& src)
         dst.gains[st]             = src.slots[st].gain;
         dst.userGains[st]         = src.slots[st].userGain;
         dst.mutes[st]             = src.slots[st].muted;
+        dst.isGainManual[st]      = src.isGainManual[st];
         dst.trimStart[st]         = src.slots[st].trimStart;
         dst.trimEnd[st]           = src.slots[st].trimEnd;
         dst.delaySends[st]        = src.slots[st].delaySend;
@@ -55,6 +57,7 @@ inline engine::SceneData fromSaveData(const SceneSaveData& src)
     dst.bpm              = static_cast<int>(src.bpm);
     dst.trackBarCounts   = src.trackBarCounts;
     dst.serumGain        = src.serumGain;
+    dst.isSerumGainManual= src.isSerumGainManual;
     dst.serumState       = src.serumState;
     dst.serumPresetName  = src.serumPresetName;
     dst.dubDelayFeedback = src.dubDelayFeedback;
@@ -69,6 +72,7 @@ inline engine::SceneData fromSaveData(const SceneSaveData& src)
         dst.slots[st].gain        = src.gains[st];
         dst.slots[st].userGain    = src.userGains[st];
         dst.slots[st].muted       = src.mutes[st];
+        dst.isGainManual[st]      = src.isGainManual[st];
         dst.slots[st].trimStart   = src.trimStart[st];
         dst.slots[st].trimEnd     = src.trimEnd[st];
         dst.slots[st].delaySend   = src.delaySends[st];

@@ -265,6 +265,20 @@ std::optional<ProjectData> ProjectLoader::load(const std::string& filePath)
                     sc.sceneOwned = true;
                 }
 
+                if (data.version >= 27)
+                {
+                    if (const auto* arr = entry["isGainManual"].getArray())
+                        for (int i = 0; i < 9 && i < arr->size(); ++i)
+                            sc.isGainManual[static_cast<std::size_t>(i)] =
+                                static_cast<bool>((*arr)[i]);
+                    sc.isSerumGainManual = getBool(entry, "isSerumGainManual", false);
+                }
+                else
+                {
+                    sc.isGainManual.fill(false);
+                    sc.isSerumGainManual = false;
+                }
+
                 // loopBeats / timeRatios — absent dans les anciens projets → 0 / 1.0 (recalculé à l'import).
                 if (const auto* arr = entry["loopBeats"].getArray())
                     for (int i = 0; i < 9 && i < arr->size(); ++i)
@@ -478,6 +492,12 @@ bool ProjectLoader::save(const ProjectData& data, const std::string& filePath)
                 userGainsArr.add(static_cast<double>(sc.userGains[static_cast<std::size_t>(i)]));
             entry->setProperty("userGains",  userGainsArr);
             entry->setProperty("serumGain",  static_cast<double>(sc.serumGain));
+            {
+                juce::Array<juce::var> arr;
+                for (int i = 0; i < 9; ++i) arr.add(sc.isGainManual[static_cast<std::size_t>(i)]);
+                entry->setProperty("isGainManual", arr);
+            }
+            entry->setProperty("isSerumGainManual", sc.isSerumGainManual);
 
             if (!sc.serumState.empty())
                 entry->setProperty("serumState", juce::String(sc.serumState));
