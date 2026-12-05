@@ -120,7 +120,7 @@ private:
     std::vector<float>       serumSnapCopy_;        // GUI thread only — buffer réutilisé pour éviter alloc par tick
     juce::SpinLock           serumSnapLock_;
     bool                     serumSnapReady_       { false };
-    std::atomic<float>       serumUserGain_        { 1.0f };  // MIDI learn multiplier (GUI w, audio r) — seul gain Serum (P0)
+    std::atomic<float>       serumUserGain_        { 0.35f };  // MIDI learn multiplier (GUI w, audio r) — seul gain Serum (P0) init -9dB anti-burst au boot
     std::atomic<engine::analysis::ContentCategory> serumContentType_ { engine::analysis::ContentCategory::SYNTH };
     engine::analysis::MixFeatures                  serumMixFeatures_ {};   // GUI thread only
     int                      serumAnalysisCounter_ { 0 };

@@ -1610,7 +1610,7 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                 const float serumRms = std::sqrt(sumSq / static_cast<float>(numSamples));
 
                 // P0: suppression rider — un seul gain serumUserGain_ (magic mix), pas de EMA/duck mixRms
-                facade_.setSerumContext(serumMixFeatures_.rms, serumMixFeatures_.spectralCentroid,
+                facade_.setSerumContext(serumRms, serumMixFeatures_.spectralCentroid,
                                         serumMixFeatures_.midFrac, serumMixFeatures_.highFrac,
                                         serumContentTypeForMix(), serumHost_.isLoaded());
                 const float g = serumUserGain_.load(std::memory_order_relaxed);
