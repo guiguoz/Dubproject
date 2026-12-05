@@ -1290,7 +1290,7 @@ void MainComponent::doExportStems()
 
             ExportThread thread(facade_, dir, sceneIdx);
             juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + dir.getFullPathName());
-            thread.launchThread();
+            thread.runThread();
         };
     launchExport();
 }
