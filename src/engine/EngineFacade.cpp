@@ -1807,6 +1807,116 @@ bool EngineFacade::exportStemsPlaceholder(const juce::File& outDir, int sceneIdx
     return true;
 }
 
+bool EngineFacade::exportStemsDry(const juce::File& outDir, const SceneData& scene,
+                                  std::atomic<bool>& cancelFlag,
+                                  std::function<void(float)> progressCB) noexcept
+{
+    if (cancelFlag.load()) return false;
+    if (!outDir.exists() && !outDir.createDirectory()) {
+        juce::Logger::writeToLog("DBG: export dry failed — cannot create dir " + outDir.getFullPathName());
+        return false;
+    }
+    juce::Logger::writeToLog("DBG: export dry start scene=" + juce::String(scene.bpm) + " dir=" + outDir.getFullPathName());
+
+    constexpr double sampleRate = 48000.0;
+    constexpr int numChannels = 2;
+    constexpr int bitsPerSample = 24;
+    static const char* kSlotNames[9] = { "MST","BSS","KCK","SNR","HAT","PAD","SYN","PRC","DRM" };
+
+    int exportedCount = 0;
+    for (int slot = 0; slot < kMaxSlots; ++slot) {
+        if (cancelFlag.load()) return false;
+        const auto& cfg = scene.slots[static_cast<std::size_t>(slot)];
+        if (cfg.filePath.empty()) {
+            juce::Logger::writeToLog("DBG: export skip slot " + juce::String(slot) + " empty");
+            if (progressCB) progressCB(static_cast<float>(slot+1) / 10.0f);
+            continue;
+        }
+        auto pcm = getSlotPcmSnapshot(slot);
+        if (pcm.empty()) {
+            juce::Logger::writeToLog("DBG: export skip slot " + juce::String(slot) + " pcm empty");
+            if (progressCB) progressCB(static_cast<float>(slot+1) / 10.0f);
+            continue;
+        }
+        float gain = cfg.userGain > 0.001f ? cfg.userGain : 1.0f;
+
+        juce::String fileName = juce::String::formatted("%02d_%s.wav", slot+1, kSlotNames[slot]);
+        juce::File outFile = outDir.getChildFile(fileName);
+        if (outFile.existsAsFile()) outFile.deleteFile();
+        auto ostream = outFile.createOutputStream();
+        if (!ostream) {
+            juce::Logger::writeToLog("DBG: export dry failed — cannot create stream " + outFile.getFullPathName());
+            continue;
+        }
+        juce::WavAudioFormat wavFormat;
+        std::unique_ptr<juce::AudioFormatWriter> writer(
+            wavFormat.createWriterFor(ostream.get(), sampleRate, static_cast<unsigned int>(numChannels), bitsPerSample, {}, 0));
+        if (!writer) {
+            juce::Logger::writeToLog("DBG: export dry failed — cannot create writer " + outFile.getFullPathName());
+            continue;
+        }
+        ostream.release();
+        juce::Logger::writeToLog("DBG: export dry slot " + juce::String(slot) + " " + juce::String(kSlotNames[slot]) + " gain=" + juce::String(gain,2) + " samples=" + juce::String((int)pcm.size()) + " -> " + outFile.getFullPathName());
+
+        const int totalSamples = static_cast<int>(pcm.size());
+        juce::AudioBuffer<float> tempBuf(numChannels, 512);
+        int written = 0;
+        constexpr int blockSize = 512;
+        while (written < totalSamples) {
+            if (cancelFlag.load()) {
+                writer.reset();
+                if (outFile.existsAsFile()) outFile.deleteFile();
+                return false;
+            }
+            int toDo = std::min(blockSize, totalSamples - written);
+            for (int ch = 0; ch < numChannels; ++ch) {
+                float* dst = tempBuf.getWritePointer(ch);
+                for (int i = 0; i < toDo; ++i) {
+                    dst[i] = pcm[static_cast<std::size_t>(written + i)] * gain;
+                }
+            }
+            if (!writer->writeFromAudioSampleBuffer(tempBuf, 0, toDo)) {
+                juce::Logger::writeToLog("DBG: export dry write error slot " + juce::String(slot));
+                break;
+            }
+            written += toDo;
+        }
+        writer.reset();
+        ++exportedCount;
+        if (progressCB) progressCB(static_cast<float>(slot+1) / 10.0f * 0.9f);
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    // Master placeholder (silence 1s) pour étape 2
+    {
+        if (cancelFlag.load()) return false;
+        juce::File masterFile = outDir.getChildFile("00_Master.wav");
+        if (masterFile.existsAsFile()) masterFile.deleteFile();
+        auto ostream = masterFile.createOutputStream();
+        if (ostream) {
+            juce::WavAudioFormat wavFormat;
+            std::unique_ptr<juce::AudioFormatWriter> writer(
+                wavFormat.createWriterFor(ostream.get(), sampleRate, static_cast<unsigned int>(numChannels), bitsPerSample, {}, 0));
+            if (writer) {
+                ostream.release();
+                juce::AudioBuffer<float> silence(numChannels, 512);
+                silence.clear();
+                const int total = static_cast<int>(sampleRate * 1.0);
+                int written = 0;
+                while (written < total) {
+                    int toDo = std::min(512, total - written);
+                    writer->writeFromAudioSampleBuffer(silence, 0, toDo);
+                    written += toDo;
+                }
+                writer.reset();
+                juce::Logger::writeToLog("DBG: export dry Master silence written " + masterFile.getFullPathName());
+            }
+        }
+        if (progressCB) progressCB(1.0f);
+    }
+    juce::Logger::writeToLog("DBG: export dry done — " + juce::String(exportedCount) + " stems in " + outDir.getFullPathName());
+    return exportedCount > 0;
+}
+
 // ─── Playhead / séquenceur (pour l'UI) ─────────────────────────────────────
 
 int32_t EngineFacade::getCurrentStep() const noexcept

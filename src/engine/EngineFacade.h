@@ -335,6 +335,11 @@ public:
                                 std::atomic<bool>& cancelFlag,
                                 std::function<void(float)> progressCB) noexcept;
 
+    // Étape 2 : Stems dry — écrit 9 WAV par slot (si chargé) + Master silence
+    bool exportStemsDry(const juce::File& outDir, const SceneData& scene,
+                        std::atomic<bool>& cancelFlag,
+                        std::function<void(float)> progressCB) noexcept;
+
     // ── Entrée externe (EWI/sax dry) ──────────────────────────────────────────
     // Gain du bus d'entrée dry. Rendu via graph_.processBlock(extInL/R).
     void setInputGain(float g) noexcept { graph_.setInputGain(g); }
