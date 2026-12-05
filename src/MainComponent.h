@@ -87,7 +87,7 @@ private:
     engine::EngineFacade facade_;
     // Buffers de capture de l'entrée dry (EWI/sax) — le rendu V2 écrase left/right.
     std::vector<float>       v2InputScratchL_, v2InputScratchR_;
-    std::atomic<float>       v2InputGain_ { 0.8f };
+    std::atomic<float>       v2InputGain_ { 0.0f };
 
     // Sync sceneStore_ → EngineFacade sceneStore (gains, semitones, rôles, actifs)
     // puis application au graphe (setCurrentScene) pour les scènes/transitions.
@@ -120,8 +120,7 @@ private:
     std::vector<float>       serumSnapCopy_;        // GUI thread only — buffer réutilisé pour éviter alloc par tick
     juce::SpinLock           serumSnapLock_;
     bool                     serumSnapReady_       { false };
-    std::atomic<float>       serumGainSmooth_      { 1.0f };  // audio thread r/w + GUI r
-    std::atomic<float>       serumUserGain_        { 1.0f };  // MIDI learn multiplier (GUI w, audio r)
+    std::atomic<float>       serumUserGain_        { 0.35f };  // MIDI learn multiplier (GUI w, audio r) — seul gain Serum (P0) init -9dB anti-burst au boot
     std::atomic<engine::analysis::ContentCategory> serumContentType_ { engine::analysis::ContentCategory::SYNTH };
     engine::analysis::MixFeatures                  serumMixFeatures_ {};   // GUI thread only
     int                      serumAnalysisCounter_ { 0 };
@@ -244,6 +243,7 @@ private:
     std::atomic<float> currentRmsLevel_{0.0f};
     std::atomic<float> currentOutputRmsLevel_{0.0f};
     std::atomic<float> outputGain_     {1.0f};
+    std::atomic<int>   startupFadeLeft_{0};
     double             currentSampleRate_{0.0};
     int                currentBufferSize_{0};
 

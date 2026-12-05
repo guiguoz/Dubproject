@@ -1422,6 +1422,7 @@ void MainComponent::prepareToPlay(int samplesPerBlockExpected, double sampleRate
     facade_.setSerumHost(&serumHost_);
     facade_.setInputGain(v2InputGain_.load(std::memory_order_relaxed));
     facade_.startMixThread();
+    startupFadeLeft_.store(static_cast<int>(sampleRate * 0.08), std::memory_order_relaxed); // 80ms fade-in anti-burst
     v2InputScratchL_.assign(static_cast<size_t>(samplesPerBlockExpected), 0.f);
     v2InputScratchR_.assign(static_cast<size_t>(samplesPerBlockExpected), 0.f);
 
@@ -1614,35 +1615,17 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                     }
                 }
 
-                // Target RMS — volontairement en dessous du sampler pour ne pas masquer
-                float targetRms;
-                switch (serumContentType_.load(std::memory_order_relaxed))
-                {
-                    case engine::analysis::ContentCategory::BASS:  targetRms = 0.055f; break; // ~-25 dBFS
-                    case engine::analysis::ContentCategory::PAD:   targetRms = 0.063f; break; // ~-24 dBFS
-                    default:                            targetRms = 0.075f; break; // ~-22 dBFS (SYNTH/lead)
-                }
-
-                // Measure Serum RMS this block
+                // Measure Serum RMS this block — pour AutoMix duck temps réel
                 float sumSq = 0.f;
                 for (int i = 0; i < numSamples; ++i)
                     sumSq += (sL[i] * sL[i] + sR[i] * sR[i]) * 0.5f;
                 const float serumRms = std::sqrt(sumSq / static_cast<float>(numSamples));
 
-                // Gain rider: drive toward targetRms, duck when sampler is loud
-                float targetGain = (serumRms > 0.001f) ? targetRms / serumRms : 1.f;
-                const float mixRms = facade_.getMasterRms();
-                if (mixRms > 0.08f)
-                    targetGain *= std::max(0.5f, 1.f - (mixRms - 0.08f) * 2.5f);
-                // Clamp serré : pas de boost gratuit au-dessus de l'unité
-                targetGain = std::clamp(targetGain, 0.25f, 1.0f);
-
-                // EMA smooth (~150 ms) — prevents gain pumping
-                static constexpr float kAlpha = 0.997f;
-                const float prevG = serumGainSmooth_.load(std::memory_order_relaxed);
-                const float newG  = kAlpha * prevG + (1.f - kAlpha) * targetGain;
-                serumGainSmooth_.store(newG, std::memory_order_relaxed);
-                const float g = newG * serumUserGain_.load(std::memory_order_relaxed);
+                // P0: suppression rider — un seul gain serumUserGain_ (magic mix), pas de EMA/duck mixRms
+                facade_.setSerumContext(serumRms, serumMixFeatures_.spectralCentroid,
+                                        serumMixFeatures_.midFrac, serumMixFeatures_.highFrac,
+                                        serumContentTypeForMix(), serumHost_.isLoaded());
+                const float g = serumUserGain_.load(std::memory_order_relaxed);
 
                 // Garder les pointeurs pour le bus Serum du moteur V2.
                 serumMixL = sL;
@@ -1654,6 +1637,18 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                                  v2InputScratchL_.data(), v2InputScratchR_.data(),
                                  serumMixL, serumMixR, serumMixGain);
 
+            // Startup fade-in 80ms anti-burst (lancement + changement device)
+            {
+                int fadeLeft = startupFadeLeft_.load(std::memory_order_relaxed);
+                if (fadeLeft > 0) {
+                    for (int i = 0; i < numSamples; ++i) {
+                        const float f = 1.f - std::max(0.f, (fadeLeft - i) / (float)fadeLeft);
+                        left[i] *= f; right[i] *= f;
+                    }
+                    fadeLeft = std::max(0, fadeLeft - numSamples);
+                    startupFadeLeft_.store(fadeLeft, std::memory_order_relaxed);
+                }
+            }
             // Apply master output gain to both channels
             const float outGain = outputGain_.load(std::memory_order_relaxed);
             if (outGain != 1.0f)
@@ -1716,13 +1711,14 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                 const auto& sb = serumHost_.getOutputBuffer();
                 serumL = sb.getReadPointer(0);
                 serumR = sb.getReadPointer(1);
-                serumGain = serumGainSmooth_.load(std::memory_order_relaxed)
-                           * serumUserGain_.load(std::memory_order_relaxed);
+                serumGain = serumUserGain_.load(std::memory_order_relaxed);
             }
             facade_.processBlock(left, left, numSamples,
                                  v2InputScratchL_.data(), v2InputScratchR_.data(),
                                  serumL, serumR, serumGain);
 
+            { int fadeLeft = startupFadeLeft_.load(std::memory_order_relaxed);
+              if (fadeLeft > 0) { for(int i=0;i<numSamples;++i){ float f=1.f - std::max(0.f, (fadeLeft - i)/(float)fadeLeft); left[i]*=f; } fadeLeft=std::max(0,fadeLeft-numSamples); startupFadeLeft_.store(fadeLeft,std::memory_order_relaxed); } }
             const float outGain = outputGain_.load(std::memory_order_relaxed);
             if (outGain != 1.0f)
                 for (int i = 0; i < numSamples; ++i)
