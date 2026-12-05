@@ -104,6 +104,13 @@ without retraining. Slot 8 uses a heuristic path: `ContentType::LOOP` EQ preset
 - Bar counts and steps 16-511 correctly restored on project open
 - Slot guard: `slot >= 9` rejected on load
 
+### Export Stems/Master (v28)
+
+- `Menu → Export Stems/Master...` → choisis un dossier parent → crée `Export_S<nn>_YYYYMMDD_HHMMSS/` avec `9 WAV` max (`01_MST.wav` … `09_DRM.wav`, slots vides skippés) + `00_Master.wav` (mix complet + Dub Delay tail 2s, normalisé -0.3dB)
+- Format : **WAV 24-bit / 48kHz stéréo**, durée = `max(trackBarCounts)*16` steps (ex: 4 barres = 8s à 120BPM) + 2s tail Master, Stems = cycle sec
+- Rendu **offline** (worker thread, pas audio thread) : `userGain` + `semitones` + pattern `steps` (bouclé sur `maxBars`), slots percussifs non transposés, `kFormatVersion` reste **27** (export ne touche pas `.saxfx`)
+- Annulation : barre `Exporting...` → `Cancel` → fichier partiel supprimé, pas de crash
+
 ---
 
 ## Prerequisites

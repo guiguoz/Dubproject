@@ -152,6 +152,7 @@ Deux panneaux ajoutés (`kInfoZoneH = 180 px`) :
 | Pipeline / ordre traitement | `AudioGraph.*`, `SlotPlayer.*`, `EngineFacade.*` |
 | Sampler / grille | `Sequencer.*`, `SlotPlayer.*`, UI `StepSequencerPanel` |
 | Mix / magic mix | `engine/mix/` (MixEngine, MixAi, MixWorker, MixState), `AutoMixDub.*` |
+| Export Stems/Master | `EngineFacade::exportStemsDry()` (offline, `SceneData` snapshot, `WavAudioFormat` 24/48), `MainComponent::doExportStems()` (FileChooser horodaté, `ThreadWithProgressWindow`) |
 | Sauvegarde projet | `ProjectData.h`, `ProjectLoader.cpp` (migrations **version** JSON), `SceneStore.h` |
 | Thème / boutons | `SaxOsLookAndFeel`, `NeonButton`, `Colours`, `SaxFXLayout` / `SaxFXFonts` |
 

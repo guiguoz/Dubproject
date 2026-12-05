@@ -1275,17 +1275,38 @@ void MainComponent::doAutosave()
     autosaveFadeTimer_ = 120;
 }
 
-// ─── v28 Export Stems/Master (ét.1 : placeholder 1s silence) ─────────────────
+// ─── v28 Export Stems/Master ────────────────────────────────────────────────
 void MainComponent::doExportStems()
 {
     juce::Logger::writeToLog("DBG: doExportStems clicked scene=" + juce::String(facade_.currentSceneIdx()));
     const int sceneIdx = facade_.currentSceneIdx();
     auto scene = sceneStore_.getScene(sceneIdx);
-    juce::File outDir = juce::File::getSpecialLocation(juce::File::userDesktopDirectory).getChildFile("ExportTest");
-    juce::Logger::writeToLog("DBG: export target dir=" + outDir.getFullPathName());
-    juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + outDir.getFullPathName());
-    auto* thread = new ExportStemsThread(facade_, outDir, scene);
-    thread->launchThread();
+
+    auto chooser = std::make_shared<juce::FileChooser>(
+        "Choose Export Folder", juce::File::getSpecialLocation(juce::File::userDesktopDirectory), "");
+    chooser->launchAsync(
+        juce::FileBrowserComponent::canSelectDirectories | juce::FileBrowserComponent::openMode,
+        [this, chooser, scene, sceneIdx](const juce::FileChooser& fc)
+        {
+            auto results = fc.getResults();
+            if (results.isEmpty()) {
+                juce::Logger::writeToLog("DBG: export cancelled — no folder chosen");
+                return;
+            }
+            juce::File parentDir = results[0];
+            juce::String ts = juce::Time::getCurrentTime().formatted("%Y%m%d_%H%M%S");
+            juce::String folderName = "Export_S" + juce::String(sceneIdx + 1) + "_" + ts;
+            juce::File outDir = parentDir.getChildFile(folderName);
+            if (!outDir.createDirectory()) {
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                    "Export échoué", "Impossible de créer le dossier :\n" + outDir.getFullPathName());
+                return;
+            }
+            juce::Logger::writeToLog("DBG: export target dir=" + outDir.getFullPathName());
+            juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + outDir.getFullPathName());
+            auto* thread = new ExportStemsThread(facade_, outDir, scene);
+            thread->launchThread();
+        });
 }
 
 void MainComponent::applyProjectData(const project::ProjectData& data)
