@@ -87,7 +87,7 @@ private:
     engine::EngineFacade facade_;
     // Buffers de capture de l'entrée dry (EWI/sax) — le rendu V2 écrase left/right.
     std::vector<float>       v2InputScratchL_, v2InputScratchR_;
-    std::atomic<float>       v2InputGain_ { 0.8f };
+    std::atomic<float>       v2InputGain_ { 0.0f };
 
     // Sync sceneStore_ → EngineFacade sceneStore (gains, semitones, rôles, actifs)
     // puis application au graphe (setCurrentScene) pour les scènes/transitions.
