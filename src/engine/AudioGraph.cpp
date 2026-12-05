@@ -28,7 +28,7 @@ void AudioGraph::prepare(double sampleRate, int maxBlockSize) noexcept
     monoSubFilter_.prepare(sampleRate);
     monoSubFilter_.reset();
 
-    warmth_.setDrive(0.0f);  // bypass au boot — évite burst input 0.8*drive1.0
+    warmth_.setDrive(0.4f);  // léger warmth au boot — évite burst 1.0 mais garde brillance (0.0 = étouffé)
     mixL_.assign(static_cast<size_t>(maxBlockSize), 0.f);
     mixR_.assign(static_cast<size_t>(maxBlockSize), 0.f);
     slotMixL_.assign(static_cast<size_t>(maxBlockSize), 0.f);
