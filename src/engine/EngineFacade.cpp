@@ -1878,6 +1878,9 @@ bool EngineFacade::exportStemsDry(const juce::File& outDir, const SceneData& sce
         int trackBars = scene.trackBarCounts[static_cast<std::size_t>(slot)];
         if (trackBars <=0) trackBars = 1;
         int trackSteps = trackBars * 16;
+                int activeInPattern = 0;
+                for (int s=0; s<trackSteps && s<512; ++s) if (scene.steps[static_cast<std::size_t>(slot)][static_cast<std::size_t>(s)]) ++activeInPattern;
+                juce::Logger::writeToLog("DBG: export slot " + juce::String(slot) + " " + juce::String(kSlotNames[slot]) + " bars=" + juce::String(trackBars) + " steps=" + juce::String(trackSteps) + " active=" + juce::String(activeInPattern) + " cycleSteps=" + juce::String(cycleSteps));
         // place according to pattern, repeating to fill cycle
         auto& outBuf = slotBuffers[static_cast<std::size_t>(slot)];
         for (int gStep=0; gStep<cycleSteps; ++gStep) {
@@ -1893,7 +1896,8 @@ bool EngineFacade::exportStemsDry(const juce::File& outDir, const SceneData& sce
                 } else break;
             }
         }
-        // write stem WAV
+                juce::Logger::writeToLog("DBG: export slot " + juce::String(slot) + " placed hits in cycle");
+                // write stem WAV
         juce::String fileName = juce::String(slot + 1).paddedLeft('0', 2) + "_" + juce::String(kSlotNames[slot]) + ".wav";
         juce::File outFile = outDir.getChildFile(fileName);
         if (outFile.existsAsFile()) outFile.deleteFile();
