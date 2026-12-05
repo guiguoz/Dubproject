@@ -1840,7 +1840,7 @@ bool EngineFacade::exportStemsDry(const juce::File& outDir, const SceneData& sce
         }
         float gain = cfg.userGain > 0.001f ? cfg.userGain : 1.0f;
 
-        juce::String fileName = juce::String::formatted("%02d_%s.wav", slot+1, kSlotNames[slot]);
+        juce::String fileName = juce::String(slot + 1).paddedLeft('0', 2) + "_" + juce::String(kSlotNames[slot]) + ".wav";
         juce::File outFile = outDir.getChildFile(fileName);
         if (outFile.existsAsFile()) outFile.deleteFile();
         auto ostream = outFile.createOutputStream();
