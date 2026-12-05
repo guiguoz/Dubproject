@@ -1871,6 +1871,8 @@ bool EngineFacade::exportStemsDry(const juce::File& outDir, const SceneData& sce
             continue;
         }
         float gain = cfg.userGain > 0.001f ? cfg.userGain : 1.0f;
+        auto ms = getSlotMixState(slot);
+        if (ms.applied) gain *= ms.gain;
         float semitones = cfg.semitones;
         auto pcmResampled = resampleMono(pcm, semitones);
         if (pcmResampled.empty()) pcmResampled = pcm;
