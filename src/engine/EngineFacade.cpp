@@ -1738,15 +1738,20 @@ bool EngineFacade::exportStemsPlaceholder(const juce::File& outDir, int sceneIdx
 
     constexpr double sampleRate = 48000.0;
     constexpr int numChannels = 2;
-    constexpr int bitsPerSample = 24;
+    int bitsPerSample = 24;
     constexpr int numSamples = static_cast<int>(sampleRate * 1.0); // 1s silence
 
+    juce::Logger::writeToLog("DBG: export dir=" + outDir.getFullPathName() + " exists=" + juce::String(outDir.exists() ? "yes" : "no"));
     juce::File outFile = outDir.getChildFile("00_Master.wav");
-    if (outFile.existsAsFile()) outFile.deleteFile();
+    juce::Logger::writeToLog("DBG: export outFile=" + outFile.getFullPathName());
+    if (outFile.existsAsFile()) {
+        juce::Logger::writeToLog("DBG: export deleting old file");
+        outFile.deleteFile();
+    }
 
     auto ostream = outFile.createOutputStream();
     if (ostream == nullptr) {
-        juce::Logger::writeToLog("DBG: export failed — cannot create output stream");
+        juce::Logger::writeToLog("DBG: export failed — cannot create output stream for " + outFile.getFullPathName());
         return false;
     }
 
@@ -1755,9 +1760,23 @@ bool EngineFacade::exportStemsPlaceholder(const juce::File& outDir, int sceneIdx
         wavFormat.createWriterFor(ostream.get(), sampleRate, static_cast<unsigned int>(numChannels),
                                   bitsPerSample, {}, 0));
     if (writer == nullptr) {
-        juce::Logger::writeToLog("DBG: export failed — cannot create WAV writer");
-        return false;
+        juce::Logger::writeToLog("DBG: export failed — cannot create WAV writer 24-bit, trying 16-bit");
+        // fallback 16-bit
+        bitsPerSample = 16;
+        // need fresh stream (previous was consumed)
+        ostream = outFile.createOutputStream();
+        if (ostream == nullptr) {
+            juce::Logger::writeToLog("DBG: export failed — cannot recreate output stream for 16-bit");
+            return false;
+        }
+        writer.reset(wavFormat.createWriterFor(ostream.get(), sampleRate, static_cast<unsigned int>(numChannels),
+                                               bitsPerSample, {}, 0));
+        if (writer == nullptr) {
+            juce::Logger::writeToLog("DBG: export failed — cannot create WAV writer even 16-bit");
+            return false;
+        }
     }
+    juce::Logger::writeToLog("DBG: export writer created " + juce::String(sampleRate, 1) + "Hz " + juce::String(numChannels) + "ch " + juce::String(bitsPerSample) + "bit");
     ostream.release(); // writer owns it
 
     juce::AudioBuffer<float> buffer(numChannels, 512);
