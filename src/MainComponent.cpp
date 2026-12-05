@@ -1274,13 +1274,15 @@ void MainComponent::doExportStems()
                         setProgress(p);
                         setStatusMessage("Rendering 00_Master.wav... " + juce::String(int(p*100)) + "%");
                     };
-                    bool ok = facade.exportStemsPlaceholder(outDir, sceneIdx, cancel, progressCB);
-                    juce::MessageManager::callAsync([ok, outDir]
+                    juce::File localOut = outDir;
+                    bool ok = facade.exportStemsPlaceholder(localOut, sceneIdx, cancel, progressCB);
+                    juce::File capturedOut = localOut;
+                    juce::MessageManager::callAsync([ok, capturedOut]
                     {
                         if (ok)
                             juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
-                                "Export terminé",
-                                "Fichier créé :\n" + outDir.getChildFile("00_Master.wav").getFullPathName());
+                                "Export termine",
+                                juce::String("Fichier cree :\n") + capturedOut.getChildFile("00_Master.wav").getFullPathName());
                         else
                             juce::Logger::writeToLog("DBG: export cancelled or failed");
                     });
@@ -1290,11 +1292,9 @@ void MainComponent::doExportStems()
                 int sceneIdx;
             };
 
-            auto* thread = new ExportThread(facade_, outDir, sceneIdx);
-            thread->launchThread();
-            // ThreadWithProgressWindow se détruit seul à la fermeture (ou leak 1 instance — acceptable diag-only)
-            // Pour éviter leak, on laisse JUCE gérer la fenêtre ; pas de delete explicite ici en étape 1.
+            ExportThread thread(facade_, outDir, sceneIdx);
             juce::Logger::writeToLog("DBG: export start scene " + juce::String(sceneIdx) + " bars 4 -> " + outDir.getFullPathName());
+            thread.launchThread();
         });
 }
 
