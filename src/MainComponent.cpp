@@ -1628,15 +1628,14 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
 
             // Startup fade-in 80ms anti-burst (lancement + changement device)
             {
-                int left = startupFadeLeft_.load(std::memory_order_relaxed);
-                if (left > 0) {
-                    const float step = 1.f / std::max(1, left);
+                int fadeLeft = startupFadeLeft_.load(std::memory_order_relaxed);
+                if (fadeLeft > 0) {
                     for (int i = 0; i < numSamples; ++i) {
-                        const float f = 1.f - (left - i * step > 0 ? (left - i * step) / (float)left : 0.f);
+                        const float f = 1.f - std::max(0.f, (fadeLeft - i) / (float)fadeLeft);
                         left[i] *= f; right[i] *= f;
                     }
-                    left = std::max(0, left - numSamples);
-                    startupFadeLeft_.store(left, std::memory_order_relaxed);
+                    fadeLeft = std::max(0, fadeLeft - numSamples);
+                    startupFadeLeft_.store(fadeLeft, std::memory_order_relaxed);
                 }
             }
             // Apply master output gain to both channels
@@ -1707,8 +1706,8 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                                  v2InputScratchL_.data(), v2InputScratchR_.data(),
                                  serumL, serumR, serumGain);
 
-            { int l = startupFadeLeft_.load(std::memory_order_relaxed);
-              if (l > 0) { const float step=1.f/std::max(1,l); for(int i=0;i<numSamples;++i){ float f=1.f - (l - i*step >0 ? (l - i*step)/(float)l : 0.f); left[i]*=f; } l=std::max(0,l-numSamples); startupFadeLeft_.store(l,std::memory_order_relaxed); } }
+            { int fadeLeft = startupFadeLeft_.load(std::memory_order_relaxed);
+              if (fadeLeft > 0) { for(int i=0;i<numSamples;++i){ float f=1.f - std::max(0.f, (fadeLeft - i)/(float)fadeLeft); left[i]*=f; } fadeLeft=std::max(0,fadeLeft-numSamples); startupFadeLeft_.store(fadeLeft,std::memory_order_relaxed); } }
             const float outGain = outputGain_.load(std::memory_order_relaxed);
             if (outGain != 1.0f)
                 for (int i = 0; i < numSamples; ++i)
