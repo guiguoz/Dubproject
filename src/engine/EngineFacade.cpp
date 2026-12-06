@@ -87,7 +87,7 @@ void EngineFacade::processBlock(float* left, float* right, int numSamples,
     // l'invariant est ainsi centralisé et ne dépend plus de la taille du bloc.
     const int64_t blockStart = ts.blockStart;
 
-    // ── Drainer les events UI (triggers/stops de pads live) ──────────────────
+    // ── Drainer les events UI (triggers/stops de pads live + unmutes quantisés) ─
     {
         const uint16_t trigs = pendingTriggers_.exchange(0, std::memory_order_acq_rel);
         const uint16_t stops = pendingStops_.exchange(0, std::memory_order_acq_rel);
@@ -105,6 +105,24 @@ void EngineFacade::processBlock(float* left, float* right, int numSamples,
                 ev.type = EventType::Release;
                 ev.slot = static_cast<uint8_t>(s);
                 scheduler_.push(ev);
+            }
+        }
+        // Unmutes armés par setSlotMuted(quantized=true) : on exécute à la
+        // frontière planifiée (ou au plus tard au bloc suivant si on l'a dépassée).
+        if (pendingUnmutes_.load(std::memory_order_acquire) != 0) {
+            const int64_t bnd = pendingUnmuteBoundary_.load(std::memory_order_acquire);
+            if (bnd <= blockStart + static_cast<int64_t>(numSamples)) {
+                const uint16_t mask = pendingUnmutes_.exchange(0, std::memory_order_acq_rel);
+                for (int s = 0; s < kMaxSlots; ++s) if (mask & (1u << s)) {
+                    EngineEvent ev{};
+                    // Si la frontière tombe dans ce bloc, poser l'event à son sample ;
+                    // sinon exécuter dès ce bloc (kNextBlock). Dans les deux cas sample-accurate.
+                    ev.time = (bnd >= blockStart && bnd < blockStart + static_cast<int64_t>(numSamples))
+                                  ? bnd : kNextBlock;
+                    ev.type = EventType::Unmute;
+                    ev.slot = static_cast<uint8_t>(s);
+                    scheduler_.push(ev);
+                }
             }
         }
     }
@@ -415,6 +433,7 @@ void EngineFacade::stop() noexcept {
     graph_.sequencer().clearStaged();   // redondant (déjà dans helper) mais inoffensif
     constexpr uint16_t kAllSlots = (1u << kMaxSlots) - 1u;
     pendingStops_.fetch_or(kAllSlots, std::memory_order_release);
+    pendingUnmutes_.store(0, std::memory_order_release);
     delayResetPending_.store(true, std::memory_order_release);
 }
 
@@ -914,10 +933,28 @@ void EngineFacade::setManualTypeOverride(int slot, int typeIndex) noexcept
     manualOverrides_[slot] = static_cast<mix::MixContentType>(typeIndex);
 }
 
-void EngineFacade::setSlotMuted(int slot, bool muted, bool /*quantized*/) noexcept
+void EngineFacade::setSlotMuted(int slot, bool muted, bool quantized) noexcept
 {
     if (slot < 0 || slot >= kMaxSlots) return;
+    // Unmute quantisé : attendre fin de cycle scène (demande utilisateur)
+    if (quantized && !muted && transport_.snapshot().playing) {
+        auto sc = sceneStore_.getScene(currentScene_.load(std::memory_order_acquire));
+        auto tb = planTransitionBoundary(transport_.snapshot(), sc);
+        pendingUnmuteBoundary_.store(tb.sample, std::memory_order_release);
+        pendingUnmutes_.fetch_or(static_cast<uint16_t>(1u << slot), std::memory_order_acq_rel);
+        return;
+    }
+    if (muted) {
+        // Annuler un unmute pending si on re-mute avant la frontière
+        pendingUnmutes_.fetch_and(static_cast<uint16_t>(~(1u << slot)), std::memory_order_acq_rel);
+    }
     graph_.slotPlayer().setMuted(slot, muted);
+}
+
+bool EngineFacade::hasPendingUnmute(int slot) const noexcept
+{
+    if (slot < 0 || slot >= kMaxSlots) return false;
+    return (pendingUnmutes_.load(std::memory_order_acquire) & (1u << slot)) != 0;
 }
 
 bool EngineFacade::isSlotMuted(int slot) const noexcept
@@ -1146,6 +1183,7 @@ void EngineFacade::setCurrentScene(int idx) noexcept
     if (idx < 0 || idx >= kMaxScenes) return;
     graph_.sequencer().clearStaged();          // application directe : annule le stage
     graph_.sequencer().resetPatternPhase();    // navigation → transport figé, phase à 0
+    pendingUnmutes_.store(0, std::memory_order_release);
     currentScene_.store(idx, std::memory_order_relaxed);
     applySceneInternal(idx);
 }

@@ -145,8 +145,8 @@ void AutoMixDub::computeTargets(const SlotRole roles[kMaxSlots]) noexcept
             // Correction pour atteindre la cible relative
             const float currentRelDb = 20.f * std::log10(sRms / kickRef);
             const float error        = targetDb - currentRelDb;
-            // Borner : coupe jusqu'à −9 dB, boost max +6 dB
-            float corrDb = std::clamp(error, -9.f, 6.f);
+            // Borner : coupe jusqu'à −9 dB, boost max +9 dB (spec T-MX6/8)
+            float corrDb = std::clamp(error, -9.f, 9.f);
             corrDb *= authority_.load(std::memory_order_relaxed);
 
             // Plafond absolu : peak × gain_cible ≤ −6 dBFS (0.5f).
@@ -158,7 +158,7 @@ void AutoMixDub::computeTargets(const SlotRole roles[kMaxSlots]) noexcept
             }
 
             // Hystérésis 3 dB : ne changer que si l'écart dépasse 3 dB
-            if (std::abs(corrDb - lastDecisionDb_[s]) > 2.f) {
+            if (std::abs(corrDb - lastDecisionDb_[s]) > 3.f) {
                 targets_.gainDb[s]  = corrDb;
                 lastDecisionDb_[s]  = corrDb;
             }

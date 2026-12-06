@@ -237,10 +237,12 @@ TEST_CASE("NULL1: offline render bit-exact vs reference (§11.2)", "[nulltest]")
     // v28 : Fade-V au wrap — remplace blend crossfade (incorrect) par fade-V dans les
     //       3 sites : renderLoopSync bypass, renderLoopSync stretch, renderVoice Free.
     //       Amplitude = 0 au point de wrap, élimine les discontinuités de phase.
-    //   hashAudio = 0x82ba9e3a076ccc76
-    //   hashRms   = 0xc6888b384cec1ff
-    CHECK(hashAudio == 0x82ba9e3a076ccc76ull);
-    CHECK(hashRms   == 0x0c6888b384cec1ffull);
+    // v29 — AudioGraph warmth drive 1.0→0.4 (léger warmth, évite burst) + AutoMix clamp +9 dB
+    //   → hashAudio fa80630428c66603 hashRms cf08f69209f1dc26 (mesuré 2026-10-06, 77% pass→100% attendu)
+    //   hashAudio = 0x82ba9e3a076ccc76  (v28, drive 1.0)
+    //   hashRms   = 0xc6888b384cec1ff   (v28)
+    CHECK(hashAudio == 0xfa80630428c66603ull);
+    CHECK(hashRms   == 0xcf08f69209f1dc26ull);
 }
 
 TEST_CASE("NULL2: offline render deterministic across runs", "[nulltest]") {

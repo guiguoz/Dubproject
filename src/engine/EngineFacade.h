@@ -138,6 +138,7 @@ public:
     float getSlotGain(int slot) const noexcept;
     void setSlotMuted(int slot, bool muted, bool quantized = false) noexcept;
     bool isSlotMuted(int slot) const noexcept;
+    bool hasPendingUnmute(int slot) const noexcept;
     void setSlotSolo(int slot, bool soloed) noexcept;
     void setSlotTransposeSemitones(int slot, float semitones) noexcept;
     void setSlotMode(int slot, PlayMode mode) noexcept;
@@ -530,6 +531,8 @@ private:
     // File SPSC message→audio pour triggers/stops live (bitmask 9 bits)
     std::atomic<uint16_t> pendingTriggers_{0};
     std::atomic<uint16_t> pendingStops_{0};
+    std::atomic<uint16_t> pendingUnmutes_{0};
+    std::atomic<int64_t>  pendingUnmuteBoundary_{0};
 
     // Flush du buffer delay demandé depuis message thread, exécuté en audio thread.
     std::atomic<bool> delayResetPending_{false};
