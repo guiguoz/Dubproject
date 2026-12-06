@@ -105,8 +105,18 @@ public:
             params_[slot].gain.store(g, std::memory_order_relaxed);
     }
     void setMuted(int slot, bool m) noexcept {
-        if (slot >= 0 && slot < kSlots)
+        if (slot >= 0 && slot < kSlots) {
             params_[slot].muted.store(m, std::memory_order_relaxed);
+            if (m) {
+                for (int v = 0; v < 2; ++v) {
+                    voices_[slot][v].active.store(false, std::memory_order_relaxed);
+                    voiceActive_[slot][v].store(false, std::memory_order_relaxed);
+                    voices_[slot][v].fadingOut = false;
+                    voices_[slot][v].fadeLeft = 0;
+                    voices_[slot][v].fadeGain = 1.f;
+                }
+            }
+        }
     }
     void setMode(int slot, PlayMode m) noexcept {
         if (slot >= 0 && slot < kSlots)

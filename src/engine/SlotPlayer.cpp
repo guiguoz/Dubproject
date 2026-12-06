@@ -668,8 +668,12 @@ void SlotPlayer::processBlock(const TransportState& ts,
             if (slot >= 0 && slot < kSlots) {
                 switch (ev.type) {
                     case EventType::Trigger:
-                        if (loaded_[slot].load(std::memory_order_acquire))
+                        if (loaded_[slot].load(std::memory_order_acquire)) {
+                            // Ne pas creer de voix pendant mute (evite le ghost au quantized unmute)
+                            if (params_[slot].muted.load(std::memory_order_relaxed))
+                                break;
                             handleTrigger(slot, eventTime);
+                        }
                         break;
                     case EventType::Release: {
                         const int fadeLen = std::max(1, static_cast<int>(sampleRate_ * 0.01f));
@@ -683,6 +687,12 @@ void SlotPlayer::processBlock(const TransportState& ts,
                     }
                     case EventType::Mute:
                         params_[slot].muted.store(true, std::memory_order_relaxed);
+                        for (int v = 0; v < 2; ++v) {
+                            voices_[slot][v].active.store(false, std::memory_order_relaxed);
+                            voiceActive_[slot][v].store(false, std::memory_order_relaxed);
+                            voices_[slot][v].fadingOut = false;
+                            voices_[slot][v].fadeLeft = 0;
+                        }
                         break;
                     case EventType::Unmute:
                         params_[slot].muted.store(false, std::memory_order_relaxed);
