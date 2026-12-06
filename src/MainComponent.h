@@ -163,7 +163,6 @@ private:
     juce::TextButton        sidebarPlayBtn_;
     juce::TextButton        sidebarTapBtn_;
     juce::Label             sidebarBpmLabel_;
-    juce::TextButton        sidebarMagicBtn_;
     ui::PixelCloudComponent aiCloud_;
     void                    triggerAI();
     ui::TransitionStatusBar transitionStatusBar_ { facade_ };
