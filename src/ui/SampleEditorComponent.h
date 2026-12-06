@@ -149,23 +149,31 @@ public:
         // ── Trim markers ──────────────────────────────────────────────────────
         const float sx = wb.getX() + sampleToX(startSample_);
         const float ex = wb.getX() + sampleToX(endSample_);
+        constexpr float kHandleW = 16.f, kHandleH = 18.f;
 
-        // Start — yellow
-        g.setColour(juce::Colour(0xFFFFDD00));
-        g.drawVerticalLine(static_cast<int>(sx), wb.getY(), wb.getBottom());
-        g.fillRect(sx - 4.f, wb.getY(), 8.f, 12.f);
-        g.setColour(juce::Colour(0xFF111100));
-        g.setFont(juce::Font(juce::FontOptions{}.withHeight(8.f)));
-        g.drawText("IN", static_cast<int>(sx) - 8, static_cast<int>(wb.getY()) + 14,
-                   20, 10, juce::Justification::centred);
-
-        // End — red
-        g.setColour(juce::Colour(0xFFFF4444));
-        g.drawVerticalLine(static_cast<int>(ex), wb.getY(), wb.getBottom());
-        g.fillRect(ex - 4.f, wb.getY(), 8.f, 12.f);
-        g.setFont(juce::Font(juce::FontOptions{}.withHeight(8.f)));
-        g.drawText("OUT", static_cast<int>(ex) - 10, static_cast<int>(wb.getY()) + 14,
-                   24, 10, juce::Justification::centred);
+        // Start — yellow (hover halo)
+        {
+            const bool hover = hoverTarget_ == 1 || dragTarget_ == 1;
+            g.setColour(hover ? juce::Colour(0xFFFFEE66) : juce::Colour(0xFFFFDD00));
+            g.drawVerticalLine(static_cast<int>(sx), wb.getY(), wb.getBottom());
+            g.fillRect(sx - kHandleW*0.5f, wb.getY()-2.f, kHandleW, kHandleH);
+            if (hover) { g.setColour(juce::Colours::white); g.drawRect(sx - kHandleW*0.5f, wb.getY()-2.f, kHandleW, kHandleH, 1.f); }
+            g.setColour(juce::Colour(0xFF111100));
+            g.setFont(juce::Font(juce::FontOptions{}.withHeight(8.f)));
+            g.drawText("IN", static_cast<int>(sx) - 10, static_cast<int>(wb.getY()) + 18,
+                       20, 10, juce::Justification::centred);
+        }
+        // End — red (hover halo)
+        {
+            const bool hover = hoverTarget_ == 2 || dragTarget_ == 2;
+            g.setColour(hover ? juce::Colour(0xFFFF7777) : juce::Colour(0xFFFF4444));
+            g.drawVerticalLine(static_cast<int>(ex), wb.getY(), wb.getBottom());
+            g.fillRect(ex - kHandleW*0.5f, wb.getY()-2.f, kHandleW, kHandleH);
+            if (hover) { g.setColour(juce::Colours::white); g.drawRect(ex - kHandleW*0.5f, wb.getY()-2.f, kHandleW, kHandleH, 1.f); }
+            g.setFont(juce::Font(juce::FontOptions{}.withHeight(8.f)));
+            g.drawText("OUT", static_cast<int>(ex) - 12, static_cast<int>(wb.getY()) + 18,
+                       24, 10, juce::Justification::centred);
+        }
 
         // ── Playhead ──────────────────────────────────────────────────────────
         if (getPlayheadRatio && isSlotPlaying && isSlotPlaying())
@@ -179,23 +187,36 @@ public:
 
     // ── Mouse drag for markers ────────────────────────────────────────────────
 
-    void mouseDown(const juce::MouseEvent& e) override
+    void mouseMove(const juce::MouseEvent& e) override
     {
-        if (!waveformBounds_.contains(e.getPosition())) return;
-
+        constexpr float kHit = 14.f;
         const float mx = static_cast<float>(e.x) - static_cast<float>(waveformBounds_.getX());
         const float sx = sampleToX(startSample_);
         const float ex = sampleToX(endSample_);
-
-        const float distStart = std::abs(mx - sx);
-        const float distEnd   = std::abs(mx - ex);
-
-        if (distStart <= 8.f && distStart <= distEnd)
-            dragTarget_ = 1;
-        else if (distEnd <= 8.f)
-            dragTarget_ = 2;
-        else
-            dragTarget_ = 0;
+        const float d1 = std::abs(mx - sx), d2 = std::abs(mx - ex);
+        int hover = 0;
+        if (d1 <= kHit && d1 <= d2) hover = 1;
+        else if (d2 <= kHit) hover = 2;
+        // Vertical tolerance: allow 8px above/below waveform
+        const bool inY = e.y >= waveformBounds_.getY()-8 && e.y <= waveformBounds_.getBottom()+8;
+        if (!inY) hover = 0;
+        if (hover != hoverTarget_) { hoverTarget_ = hover; repaint(); }
+        setMouseCursor(hover ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    }
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        constexpr float kHit = 14.f;
+        // Allow grabbing even 8px outside waveform (bords non clippés)
+        const bool inY = e.y >= waveformBounds_.getY()-8 && e.y <= waveformBounds_.getBottom()+8;
+        if (!inY) { dragTarget_=0; return; }
+        const float mx = static_cast<float>(e.x) - static_cast<float>(waveformBounds_.getX());
+        const float sx = sampleToX(startSample_);
+        const float ex = sampleToX(endSample_);
+        const float d1 = std::abs(mx - sx), d2 = std::abs(mx - ex);
+        if (d1 <= kHit && d1 <= d2) dragTarget_ = 1;
+        else if (d2 <= kHit) dragTarget_ = 2;
+        else dragTarget_ = 0;
+        if (dragTarget_==0 && hoverTarget_!=0) dragTarget_=hoverTarget_; // fallback hover
     }
 
     void mouseDrag(const juce::MouseEvent& e) override
@@ -216,7 +237,8 @@ public:
         repaint();
     }
 
-    void mouseUp(const juce::MouseEvent&) override { dragTarget_ = 0; }
+    void mouseUp(const juce::MouseEvent&) override { dragTarget_ = 0; repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { if(hoverTarget_!=0){hoverTarget_=0; repaint();} setMouseCursor(juce::MouseCursor::NormalCursor); }
 
 private:
     void timerCallback() override { repaint(); }
@@ -226,6 +248,7 @@ private:
     int                 startSample_;
     int                 endSample_;
     int                 dragTarget_ { 0 };  // 0=none 1=start 2=end
+    int                 hoverTarget_{ 0 };  // 0=none 1=start 2=end (mouseMove)
 
     std::vector<float>  envelope_;          // peak envelope (one value per pixel column)
     juce::Rectangle<int> waveformBounds_;
