@@ -313,7 +313,7 @@ TEST_CASE("T-SP6a: pan +1 -> tout a droite (egal-power, gL=0, gR=1)", "[slotplay
     }
 }
 
-TEST_CASE("T-SP6b: Haas width 0.4 -> droit retarde de 441 samples (25 ms/×1)", "[slotplayer][spatial]") {
+TEST_CASE("T-SP6b: Haas width 0.4 -> droit retarde de 441 samples (25 ms x1)", "[slotplayer][spatial]") {
     const int delay = 441;   // int(0.4 × 0.025 × 44100)
     const int N = delay + 16;
     const float v = 0.001f;  // == seuil -> pas de micro-fade

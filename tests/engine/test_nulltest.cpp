@@ -160,7 +160,7 @@ static OfflineSession makeFixture() {
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
-TEST_CASE("NULL1: offline render bit-exact vs reference (§11.2)", "[nulltest]") {
+TEST_CASE("NULL1: offline render bit-exact vs reference (11.2)", "[nulltest]") {
     const OfflineSession s = makeFixture();
     const int64_t total = 12 * static_cast<int64_t>(kSr * 60.0 / 120.0) * 4; // 12 mesures
     const std::vector<float> out = renderOffline(s, total);

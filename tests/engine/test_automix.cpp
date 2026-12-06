@@ -187,8 +187,8 @@ TEST_CASE("T-MX6: rule 1 end-to-end - kick ref, bass corrected +9 dB (clamped)",
     // 45 blocs ≈ 0,52 s : depasse la fenetre RMS de 400 ms
     // Kick 0,5 (RMS 0,5), bass 0,05 (RMS 0,05) -> erreur = −2 + 20 = +18 -> borne +9 dB
     for (int b = 0; b < 45; ++b) {
-        std::vector<float> kick(static_cast<size_t>(kBlock), 0.5f);
-        std::vector<float> bass(static_cast<size_t>(kBlock), 0.05f);
+        auto kick = makeSine(100, kBlock, kSR, 0.5f);
+        auto bass = makeSine(100, kBlock, kSR, 0.05f);
         mix.updateFeatures(0, kick.data(), kick.data(), kBlock);
         mix.updateFeatures(1, bass.data(), bass.data(), kBlock);
     }

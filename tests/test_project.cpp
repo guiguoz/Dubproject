@@ -110,7 +110,7 @@ TEST_CASE("ProjectData -- key-match: projet v22 sans cle = non arme meme si root
     REQUIRE(data.masterKeySetByUser == false);
 }
 
-TEST_CASE("ProjectData -- key-match: Aucune + mode mineur = jamais arme (§5.3 reg. test)", "[project][key-match]")
+TEST_CASE("ProjectData -- key-match: Aucune + mode mineur = jamais arme (5.3 reg test)", "[project][key-match]")
 {
     // Invariant §5.3 : le menu maj/min n'est qu'un complement de la tonique.
     // Meme si masterKeyMajor = false (mineur), sans tonique explicite
