@@ -120,6 +120,7 @@ target_sources(SaxFXLive PRIVATE
     src/engine/fx/PingPongDelay.cpp
     src/engine/EngineFacade.cpp
     src/engine/OfflineRender.cpp
+    src/engine/Recorder.cpp
 )
 
 target_include_directories(SaxFXLive PRIVATE

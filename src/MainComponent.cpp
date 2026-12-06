@@ -120,6 +120,12 @@ MainComponent::MainComponent()
     sidebarPlayBtn_.setColour(juce::TextButton::textColourOnId,  juce::Colour(0xFF4CDFA8));
     sidebarPlayBtn_.onClick = [this] { stepSeqPanel_->triggerPlay(); };
 
+    recBtn_.setButtonText(juce::CharPointer_UTF8("\xe2\x97\x8f REC")); // ● REC
+    recBtn_.setColour(juce::TextButton::textColourOffId, juce::Colour(0xFFFF4444));
+    recBtn_.setClickingTogglesState(true);
+    recBtn_.onClick = [this] { toggleRecording(); };
+    addAndMakeVisible(recBtn_);
+
     sidebarTapBtn_.setButtonText("TAP TEMPO");
     // LAF background, accent text to indicate tempo function
     sidebarTapBtn_.setColour(juce::TextButton::textColourOffId, juce::Colour(0xFF4CDFA8));
@@ -823,6 +829,7 @@ MainComponent::MainComponent()
 
 MainComponent::~MainComponent()
 {
+    recorder_.stopRecording();
     doAutosave();
     // Restore default look and feel and release SAX-OS look
     setLookAndFeel(nullptr);
@@ -1211,6 +1218,45 @@ void MainComponent::openAudioSettings()
     options.launchAsync();
 }
 
+void MainComponent::toggleRecording()
+{
+    if (recorder_.isRecording())
+    {
+        recorder_.stopRecording();
+        recBtn_.setButtonText(juce::CharPointer_UTF8("\xe2\x97\x8f REC")); // ● REC
+        recBtn_.setToggleState(false, juce::dontSendNotification);
+        juce::Logger::writeToLog("[REC] stopped");
+        return;
+    }
+    const auto now = juce::Time::getCurrentTime();
+    const juce::String suggested = "DubEngine_"
+        + now.formatted("%Y%m%d_%H%M%S") + ".wav";
+    auto initial = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                       .getChildFile(suggested);
+    auto chooser = std::make_shared<juce::FileChooser>(
+        "Enregistrer la sortie (WAV 24-bit)", initial, "*.wav");
+    juce::Logger::writeToLog("[REC] chooser opened suggested=" + suggested);
+    chooser->launchAsync(
+        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+        [this, chooser](const juce::FileChooser& fc)
+        {
+            auto results = fc.getResults();
+            if (results.isEmpty()) return;
+            juce::File f = results[0];
+            if (f.getFileExtension().isEmpty()) f = f.withFileExtension(".wav");
+            if (!recorder_.startRecording(f))
+            {
+                juce::AlertWindow::showMessageBoxAsync(
+                    juce::MessageBoxIconType::WarningIcon,
+                    "REC echoue", "Impossible d'ouvrir le fichier WAV.");
+                return;
+            }
+            recBtn_.setButtonText(juce::CharPointer_UTF8("\xe2\x96\xa0 STOP")); // ■ STOP
+            recBtn_.setToggleState(true, juce::dontSendNotification);
+            juce::Logger::writeToLog("[REC] started -> " + f.getFullPathName());
+        });
+}
+
 void MainComponent::startTestTone() noexcept
 {
     const int sr = static_cast<int>(currentSampleRate_ > 0 ? currentSampleRate_ : 44100.0);
@@ -1425,6 +1471,7 @@ void MainComponent::prepareToPlay(int samplesPerBlockExpected, double sampleRate
     startupFadeLeft_.store(static_cast<int>(sampleRate * 0.08), std::memory_order_relaxed); // 80ms fade-in anti-burst
     v2InputScratchL_.assign(static_cast<size_t>(samplesPerBlockExpected), 0.f);
     v2InputScratchR_.assign(static_cast<size_t>(samplesPerBlockExpected), 0.f);
+    recorder_.prepare(sampleRate, samplesPerBlockExpected);
 
     serumSnapBuf_.assign(samplesPerBlockExpected, 0.f);
 
@@ -1663,6 +1710,9 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                 bufferToFill.buffer->copyFrom(ch, bufferToFill.startSample,
                                               *bufferToFill.buffer, 1,
                                               bufferToFill.startSample, numSamples);
+            // Tap for DAW-direct recording (post-limiter, post-gain = ce qui est entendu)
+            if (recorder_.isRecording())
+                recorder_.push(left, right, numSamples);
         }
 
         // Output RMS on left channel
@@ -1723,6 +1773,8 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
             if (outGain != 1.0f)
                 for (int i = 0; i < numSamples; ++i)
                     left[i] *= outGain;
+            if (recorder_.isRecording())
+                recorder_.push(left, left, numSamples);
         }
 
         // Compute Output RMS
@@ -1762,6 +1814,8 @@ void MainComponent::releaseResources()
     serumHost_.setProcessingEnabled(false);
     facade_.stopMixThread();
     facade_.releaseResources();
+    if (recorder_.isRecording())
+        recorder_.stopRecording(); // évite fichier tronqué sur changement device/fermeture
     juce::Logger::writeToLog("[AUDIO_DEVICE] releaseResources #" + juce::String(audioCloseCount_)
         + "  openCount=" + juce::String(audioOpenCount_));
 }
@@ -2175,6 +2229,7 @@ void MainComponent::resized()
 
     // ── Bouton FILES dans le header ──────────────────────────────────────────
     filesMenuButton_.setBounds(222, (kHeaderH - 22) / 2, 64, 22);
+    recBtn_.setBounds(300, (kHeaderH - 22) / 2, 70, 22);
 
     // ════════════════════════════════════════════════════════════════════════
     // SIDEBAR — unified top to bottom

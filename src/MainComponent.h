@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/EngineFacade.h"
+#include "engine/Recorder.h"
 
 #include "engine/Analysis/FeatureExtractor.h"
 #include "engine/SceneStore.h"
@@ -165,6 +166,8 @@ private:
     ui::PixelCloudComponent aiCloud_;
     void                    triggerAI();
     ui::TransitionStatusBar transitionStatusBar_ { facade_ };
+    juce::TextButton        recBtn_;
+    engine::Recorder        recorder_;
 
     // ── Dub Delay global bus ───────────────────────────────────────────────────
     juce::ToggleButton dubDelayEnableBtn_;
@@ -306,6 +309,7 @@ private:
     void doLoadProject();
     void openAudioSettings();
     void doAutosave();
+    void toggleRecording();
 
     // Scene management
     enum class CaptureReason : uint8_t { UserAction = 0, Save = 1 };
