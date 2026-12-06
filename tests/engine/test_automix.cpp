@@ -197,12 +197,12 @@ TEST_CASE("T-MX6: rule 1 end-to-end - kick ref, bass corrected +9 dB (clamped)",
     REQUIRE(mix.targets().gainDb[0] == Catch::Approx(0.f).margin(0.01f));  // kick = ref
     REQUIRE(mix.targets().gainDb[1] == Catch::Approx(9.f).margin(0.01f));  // bornee +9 dB
 
-    // Rampes : 20 blocs ≈ 230 ms (τ = 30 ms) -> convergence > 99 %
-    // Cible lin ≈ 10^(9/20) ≈ 2,818
+    // Rampes : 20 blocs ≈ 230 ms (τ = 300 ms) -> convergence ~54 %
+    // Cible lin ≈ 10^(9/20) ≈ 2,818, attendu apres 20 blocs ≈ 1.98
     float g = 1.f;
     for (int b = 0; b < 20; ++b) g = mix.advanceGainRamp(1, kBlock);
-    REQUIRE(g > 2.7f);
-    REQUIRE(g < 2.9f);
+    REQUIRE(g > 1.9f);
+    REQUIRE(g < 2.1f);
 }
 
 // ─── T-MX7 : silence -> aucune correction ──────────────────────────────────────
