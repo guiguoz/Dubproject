@@ -775,3 +775,15 @@ Vérifications : SaxFXLive compile, **35/35** SaxFXTests, **86/86** EngineTests.
 
 ⛔ La purge complète de `src/dsp/` est terminée — seul `SerumHost` reste (hôte VST3, dépend JUCE).
 Recette M9 (validation manuelle app + nulltest final) passée.
+
+### Étape 14 — REC TAP (hors plan initial, Phase1 DAW) ✔ 2026-12-06
+Objectif : enregistrer exactement ce qui sort de l'app (master post-limiter) sans export offline.
+Impl : `src/engine/Recorder.h/.cpp` (ring SPSC lock-free 10s stéréo, push sans alloc en audio thread, thread writer `WavAudioFormat` 24-bit), `MainComponent` bouton header `● REC/■ STOP`, `FileChooser` horodaté `DubEngine_YYYYMMDD_HHMMSS.wav`, `prepare()` dans `prepareToPlay`, `push()` post-`outputGain`/limiter (stéréo + fallback mono), `stop()` auto dans `releaseResources()`/`destructor` et `toggleRecording()`. Garde-fous : pas d'I/O RT, drop si ring plein, writer seul touche `AudioFormatWriter`. Build fix `cmake/FindOnnxRuntime.cmake` → NuGet (GitHub 404 depuis 2026-11-17) + `BinaryData app_icon_png` + `SaxFXTests` liens.
+
+--- 
+
+## 13. État du plan V4 au 2026-12-06 (reste à faire)
+**Fait (V2.0) :** M1-M8, M4bis façade minimale, M8a/b/c (portage 27 fichiers, `SceneStore`, `EngineFacade`, `Mix*`, `AutoMix v1` sidechain+gain staging, `PingPongDelay`/`MasterLimiter` portés, purge `src/dsp/` → `SerumHost` seul, nulltest `0xa00f...` stable, Instruments : `SaxFX Live.exe` build `bin/` + `REC TAP` livré/mergé `master` `20f3b59`).
+**Reste (dette 230d538, ~30 tests `EngineTests` FAILED) :** `T-SP1e/h`, `T-SP2-5`, `T-TX9/extra`, `T-MX6/8`, `NULL1`, `T-C2/MX9`, `T-TSAN`, `Recalage` (147-156), `NAVNOCAP`/`PATTERN-OWNERSHIP`/`WAVEFORM`/`DUB_*` — traces de l'ancien pipeline (transitions, SceneStore ownership, `computeEnvelope`/`assetIdFor`, dub sends). Ces tests portent le moteur V2 mais échouent sur la base actuelle, pas sur `REC`.
+**Hors périmètre V2.0 (V2.1 reporté §10.4) :** `LooperEngine`, tape stop/glide/reverse, half/double-time, tap tempo, rampe BPM.
+**Prochaine étape proposée :** soit stabiliser `EngineTests` au vert (repasser les `T-*/DUB_*` ci-dessus), soit geler V2.0 et documenter la dette, soit attaquer V2.1. Choix utilisateur en attente.
