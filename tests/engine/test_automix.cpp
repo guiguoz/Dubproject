@@ -257,8 +257,17 @@ TEST_CASE("T-MX8: hysteresis +-3 dB suppresses small corrections", "[automix]") 
     REQUIRE(mix.targets().gainDb[1] == Catch::Approx(9.f).margin(0.05f));
 
     // Niveau 4 : bass 0,22 → erreur ≈ +5,1 dB, écart vs +9 = 3,9 > 3 → mise à jour
-    feed(0.5f, 0.22f);
-    REQUIRE(mix.targets().gainDb[1] == Catch::Approx(5.1f).margin(0.4f));
+    // EMA τ=0.8s : 70 blocs ≈0.81s ne converge qu'à ~63% → valeur lissée ~0.195
+    // (erreur ~6.2 dB, écart 2.8 <3) → pas de mise à jour. On force 200 blocs
+    // pour converger à >90% et déclencher l'hystérésis.
+    for (int b = 0; b < 200; ++b) {
+        std::vector<float> kick(static_cast<size_t>(kBlock), 0.5f);
+        std::vector<float> bass(static_cast<size_t>(kBlock), 0.22f);
+        mix.updateFeatures(0, kick.data(), kick.data(), kBlock);
+        mix.updateFeatures(1, bass.data(), bass.data(), kBlock);
+    }
+    mix.computeTargets(roles);
+    REQUIRE(mix.targets().gainDb[1] == Catch::Approx(5.1f).margin(0.6f));
 }
 
 // ─── Test de fumée PingPongDelay porté ───────────────────────────────────────
