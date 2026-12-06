@@ -100,7 +100,7 @@ TEST_CASE("buildDirectPlan: same asset different slots -> Leave+Enter per slot, 
     REQUIRE(plan.slots[1].action == SlotPlanAction::Enter);
 }
 
-// ─── T-P1 : morph dub actif même si from.used == false (§E — garde supprimée) ──
+// ─── T-P1 : morph dub actif meme si from.used == false (§E - garde supprimee) ──
 TEST_CASE("T-P1: morphActive even when from.used and to.used are false", "[plan][build]") {
     SceneData from, to;
     from.used = false;
@@ -121,7 +121,7 @@ TEST_CASE("T-P1: morphActive even when from.used and to.used are false", "[plan]
     REQUIRE(plan.morphTo[1]   == to.dubDelayWet);
 }
 
-// ─── T-P2 : même asset des deux côtés → Keep, aucun PcmFlip ─────────────────
+// ─── T-P2 : meme asset des deux cotes -> Keep, aucun PcmFlip ─────────────────
 TEST_CASE("T-P2: same asset both sides active -> Keep, no PcmFlip", "[plan][build]") {
     SceneData from, to;
     from.used = to.used = true;

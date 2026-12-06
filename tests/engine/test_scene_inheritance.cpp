@@ -22,7 +22,7 @@ static SceneData makeOwned(const std::string& path, float gain = 1.f,
     return d;
 }
 
-// ─── T-INH1 : définition en A, héritage en B..H ────────────────────────────
+// ─── T-INH1 : definition en A, heritage en B..H ────────────────────────────
 TEST_CASE("T-INH1: slot defined in A, inherited by B..H", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -45,7 +45,7 @@ TEST_CASE("T-INH1: slot defined in A, inherited by B..H", "[inherit]") {
     }
 }
 
-// ─── T-INH2 : scène A vide, définition en B ─────────────────────────────────
+// ─── T-INH2 : scene A vide, definition en B ─────────────────────────────────
 TEST_CASE("T-INH2: A empty, B defines slot", "[inherit]") {
     SceneStore store;
     // A : Inherit (no Own set), so resolveScene(0) returns defaults
@@ -61,7 +61,7 @@ TEST_CASE("T-INH2: A empty, B defines slot", "[inherit]") {
     REQUIRE(store.resolveScene(7).slots[0].filePath == "kick.wav");
 }
 
-// ─── T-INH3 : modification en milieu de chaîne ──────────────────────────────
+// ─── T-INH3 : modification en milieu de chaine ──────────────────────────────
 TEST_CASE("T-INH3: mid-chain modification breaks inheritance", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -83,7 +83,7 @@ TEST_CASE("T-INH3: mid-chain modification breaks inheritance", "[inherit]") {
     REQUIRE(store.resolveScene(0).slots[0].filePath == "kick.wav");
 }
 
-// ─── T-INH4 : vidage explicite (Own vide coupe l'héritage) ──────────────────
+// ─── T-INH4 : vidage explicite (Own vide coupe l'heritage) ──────────────────
 TEST_CASE("T-INH4: explicit empty Own cuts inheritance downstream", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -105,7 +105,7 @@ TEST_CASE("T-INH4: explicit empty Own cuts inheritance downstream", "[inherit]")
     REQUIRE(store.resolveScene(2).slots[0].filePath.empty());
 }
 
-// ─── T-INH5 : granularité par slot ──────────────────────────────────────────
+// ─── T-INH5 : granularite par slot ──────────────────────────────────────────
 TEST_CASE("T-INH5: per-slot granularity", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -127,7 +127,7 @@ TEST_CASE("T-INH5: per-slot granularity", "[inherit]") {
     REQUIRE(r.slots[1].filePath == "bass.wav");   // from scene 0
 }
 
-// ─── T-INH6 : pureté et déterminisme ────────────────────────────────────────
+// ─── T-INH6 : purete et determinisme ────────────────────────────────────────
 TEST_CASE("T-INH6: resolveScene is pure and deterministic", "[inherit]") {
     SceneStore store;
     store.setScene(0, makeOwned("kick.wav", 0.8f, true));
@@ -144,7 +144,7 @@ TEST_CASE("T-INH6: resolveScene is pure and deterministic", "[inherit]") {
     REQUIRE(store.getScene(3).slots[0].filePath.empty());
 }
 
-// ─── T-INH7 : matérialisation conservatrice ─────────────────────────────────
+// ─── T-INH7 : materialisation conservatrice ─────────────────────────────────
 TEST_CASE("T-INH7: materializeSlot copies resolved content exactly", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -166,7 +166,7 @@ TEST_CASE("T-INH7: materializeSlot copies resolved content exactly", "[inherit]"
     REQUIRE(store.getScene(1).steps[0][0]  == before.steps[0][0]);
     REQUIRE(store.getScene(1).steps[0][2]  == before.steps[0][2]);
     REQUIRE(store.getScene(1).trackBarCounts[0] == before.trackBarCounts[0]);
-    // active : recalculé (même résultat que resolveScene ici)
+    // active : recalcule (meme resultat que resolveScene ici)
     REQUIRE(store.getScene(1).slots[0].active == before.slots[0].active);
 
     // Idempotent
@@ -174,17 +174,17 @@ TEST_CASE("T-INH7: materializeSlot copies resolved content exactly", "[inherit]"
     REQUIRE(store.getScene(1).slotOwnership[0] == true);
 }
 
-// ─── T-INH8 : active dérivé ─────────────────────────────────────────────────
+// ─── T-INH8 : active derive ─────────────────────────────────────────────────
 TEST_CASE("T-INH8: active is derived from filePath+steps, not copied", "[inherit]") {
     SceneStore store;
     SceneData a;
     a.slotOwnership[0] = true;
     a.slots[0].filePath = "kick.wav";
-    // no steps → active=false
+    // no steps -> active=false
     a.used = true;
     store.setScene(0, a);
 
-    // Scene 1 inherits slot 0 → active must be false (no steps)
+    // Scene 1 inherits slot 0 -> active must be false (no steps)
     REQUIRE(store.resolveScene(1).slots[0].active == false);
 
     // Now scene 1 materializes and adds a step
@@ -197,7 +197,7 @@ TEST_CASE("T-INH8: active is derived from filePath+steps, not copied", "[inherit
     REQUIRE(store.resolveScene(0).slots[0].active == false);
 }
 
-// ─── T-INH9 : énergie de scène via résolution ───────────────────────────────
+// ─── T-INH9 : energie de scene via resolution ───────────────────────────────
 TEST_CASE("T-INH9: SceneEnergy of inherited scene equals energy of owner", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -215,8 +215,8 @@ TEST_CASE("T-INH9: SceneEnergy of inherited scene equals energy of owner", "[inh
     REQUIRE(eB > 0.f);
 }
 
-// ─── T-INH10 : migration v<26 → identité ────────────────────────────────────
-// Simule l'état post-migration : tous les slots Own → resolveScene(i) == getScene(i).
+// ─── T-INH10 : migration v<26 -> identite ────────────────────────────────────
+// Simule l'etat post-migration : tous les slots Own -> resolveScene(i) == getScene(i).
 TEST_CASE("T-INH10: when all Own, resolveScene is identity", "[inherit]") {
     SceneStore store;
 
@@ -240,7 +240,7 @@ TEST_CASE("T-INH10: when all Own, resolveScene is identity", "[inherit]") {
     }
 }
 
-// ─── T-INH11 : LOT B — dub delay hérité par scène ──────────────────────────
+// ─── T-INH11 : LOT B - dub delay herite par scene ──────────────────────────
 TEST_CASE("T-INH11: DubLevel inheritance via resolveSceneLevel", "[inherit]") {
     SceneStore store;
 
@@ -275,8 +275,8 @@ TEST_CASE("T-INH11: DubLevel inheritance via resolveSceneLevel", "[inherit]") {
     REQUIRE(store.resolveSceneLevel(4).wet == Catch::Approx(0.28f));  // E follows D
 }
 
-// ─── T-INH12 : Serum hors héritage ──────────────────────────────────────────
-// La résolution de niveau (DubLevel) ne contient aucun champ Serum.
+// ─── T-INH12 : Serum hors heritage ──────────────────────────────────────────
+// La resolution de niveau (DubLevel) ne contient aucun champ Serum.
 TEST_CASE("T-INH12: Serum fields are not part of DubLevel resolution", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -291,7 +291,7 @@ TEST_CASE("T-INH12: Serum fields are not part of DubLevel resolution", "[inherit
     // Scene B inherits
     const DubLevel lvl = store.resolveSceneLevel(1);
     REQUIRE(lvl.wet == Catch::Approx(0.3f));
-    // DubLevel has no serum fields — compile-time guarantee via struct definition
+    // DubLevel has no serum fields - compile-time guarantee via struct definition
 
     // resolveScene(1) preserves scene 1's own Serum fields (empty = not set)
     const SceneData r = store.resolveScene(1);
@@ -299,7 +299,7 @@ TEST_CASE("T-INH12: Serum fields are not part of DubLevel resolution", "[inherit
     REQUIRE(r.serumPresetName.empty()); // scene 1 has no preset name
 }
 
-// ─── T-INH13 : pureté du niveau scène ───────────────────────────────────────
+// ─── T-INH13 : purete du niveau scene ───────────────────────────────────────
 TEST_CASE("T-INH13: resolveSceneLevel does not modify ownership", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -316,7 +316,7 @@ TEST_CASE("T-INH13: resolveSceneLevel does not modify ownership", "[inherit]") {
     REQUIRE(store.getScene(2).sceneOwned == false);
 }
 
-// ─── T-W2 : matérialise + clear steps → active=false, propagation filePath ───
+// ─── T-W2 : materialise + clear steps -> active=false, propagation filePath ───
 TEST_CASE("T-W2: materializeSlot then clear steps -> active=false, downstream inherits filePath", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -328,25 +328,25 @@ TEST_CASE("T-W2: materializeSlot then clear steps -> active=false, downstream in
     a.used = true;
     store.setScene(0, a);
 
-    // Matérialise slot 0 en scène 1 (Inherit → Own)
+    // Materialise slot 0 en scene 1 (Inherit -> Own)
     store.materializeSlot(1, 0);
     REQUIRE(store.getScene(1).slotOwnership[0] == true);
     REQUIRE(store.getScene(1).slots[0].filePath == "bass.wav");
 
-    // Vider les steps de la scène 1
+    // Vider les steps de la scene 1
     store.getScene(1).steps[0].fill(false);
     store.getScene(1).slots[0].active = SceneStore::computeSlotActive(store.getScene(1), 0);
 
-    REQUIRE(store.getScene(1).slots[0].active == false);           // steps vidés
-    REQUIRE(store.getScene(1).slots[0].filePath == "bass.wav");    // filePath conservé
+    REQUIRE(store.getScene(1).slots[0].active == false);           // steps vides
+    REQUIRE(store.getScene(1).slots[0].filePath == "bass.wav");    // filePath conserve
 
-    // La scène 2 (Inherit) doit hériter de la scène 1 (Own vide)
+    // La scene 2 (Inherit) doit heriter de la scene 1 (Own vide)
     const SceneData r2 = store.resolveScene(2);
-    REQUIRE(r2.slots[0].filePath == "bass.wav");   // filePath de l'ancêtre le plus proche (scène 1)
-    REQUIRE(r2.slots[0].active == false);           // steps vides → inactive
+    REQUIRE(r2.slots[0].filePath == "bass.wav");   // filePath de l'ancetre le plus proche (scene 1)
+    REQUIRE(r2.slots[0].active == false);           // steps vides -> inactive
 }
 
-// ─── T-W3 : computeSlotActive == règle de resolveScene ──────────────────────
+// ─── T-W3 : computeSlotActive == regle de resolveScene ──────────────────────
 TEST_CASE("T-W3: computeSlotActive is consistent with resolveScene phase-2", "[inherit]") {
     SceneStore store;
     SceneData a;
@@ -364,7 +364,7 @@ TEST_CASE("T-W3: computeSlotActive is consistent with resolveScene phase-2", "[i
     REQUIRE(activeFromResolve == activeFromHelper);
     REQUIRE(activeFromResolve == true);  // filePath non vide + step actif
 
-    // Cas vide : filePath vide → false
+    // Cas vide : filePath vide -> false
     SceneData empty;
     empty.slotOwnership[0] = true;
     empty.steps[0][0] = true;  // step actif mais filePath vide
@@ -374,7 +374,7 @@ TEST_CASE("T-W3: computeSlotActive is consistent with resolveScene phase-2", "[i
     REQUIRE(r1.slots[0].active == false);
 }
 
-// ─── T-SAV1 : toSaveData préserve slotOwnership + sceneOwned ────────────────
+// ─── T-SAV1 : toSaveData preserve slotOwnership + sceneOwned ────────────────
 TEST_CASE("T-SAV1: toSaveData preserves slotOwnership and sceneOwned", "[save][inherit]") {
     engine::SceneData a;
     a.slotOwnership[1] = true;
@@ -393,7 +393,7 @@ TEST_CASE("T-SAV1: toSaveData preserves slotOwnership and sceneOwned", "[save][i
     REQUIRE(saved.filePaths[1] == "kick.wav");
 }
 
-// ─── T-SAV2 : aller-retour complet préserve l'héritage ──────────────────────
+// ─── T-SAV2 : aller-retour complet preserve l'heritage ──────────────────────
 TEST_CASE("T-SAV2: save/load roundtrip preserves slotOwnership and inheritance", "[save][inherit]") {
     engine::SceneStore original;
 
@@ -406,7 +406,7 @@ TEST_CASE("T-SAV2: save/load roundtrip preserves slotOwnership and inheritance",
     a.sceneOwned = true;
     a.dubDelayFeedback = 0.55f;
     original.setScene(0, a);
-    // Scènes 1-7 : Inherit par défaut
+    // Scenes 1-7 : Inherit par defaut
 
     REQUIRE(original.resolveScene(1).slots[1].filePath == "snare.wav");
 

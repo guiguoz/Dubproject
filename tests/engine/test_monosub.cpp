@@ -6,7 +6,7 @@ using namespace engine;
 
 static constexpr float kPI = 3.14159265f;
 
-// Génère un signal sinusoïdal sur N samples.
+// Genere un signal sinusoidal sur N samples.
 static void genSine(float* buf, int numFrames, float freq, float sr, float amp = 1.f) {
     for (int i = 0; i < numFrames; ++i)
         buf[i] = amp * std::sin(2.f * kPI * freq * static_cast<float>(i) / sr);
@@ -20,9 +20,9 @@ static float computeRms(const float* buf, int n) {
 }
 
 // ─── T-C1 : MonoSubFilter est un vrai LP (passe-bas) ────────────────────────
-// Le filtre doit laisser passer les basses fréquences (80 Hz) et atténuer
-// les hautes fréquences (8 kHz). Le test échouerait avec l'ancien
-// comportement (mono-sum inject) car le 8 kHz serait conservé.
+// Le filtre doit laisser passer les basses frequences (80 Hz) et attenuer
+// les hautes frequences (8 kHz). Le test echouerait avec l'ancien
+// comportement (mono-sum inject) car le 8 kHz serait conserve.
 TEST_CASE("T-C1: MonoSubFilter passes 80 Hz and attenuates 8 kHz", "[monosub]") {
     MonoSubFilter filter;
     constexpr float sr = 44100.f;
@@ -31,7 +31,7 @@ TEST_CASE("T-C1: MonoSubFilter passes 80 Hz and attenuates 8 kHz", "[monosub]") 
     constexpr int N = 4096;
     float L[N], R[N];
 
-    // ── Test 1 : signal grave (80 Hz) — doit passer avec atténuation faible ──
+    // ── Test 1 : signal grave (80 Hz) - doit passer avec attenuation faible ──
     genSine(L, N, 80.f, sr);
     genSine(R, N, 80.f, sr);
     const float inRms80 = computeRms(L, N);
@@ -40,11 +40,11 @@ TEST_CASE("T-C1: MonoSubFilter passes 80 Hz and attenuates 8 kHz", "[monosub]") 
     // Ignorer le transient (1er bloc)
     const float outRms80 = computeRms(L + 1024, N - 1024);
 
-    // Le 80 Hz est sous fc (120 Hz) → doit passer avec atténuation < 6 dB
+    // Le 80 Hz est sous fc (120 Hz) -> doit passer avec attenuation < 6 dB
     const float ratio80 = outRms80 / std::max(inRms80, 1e-10f);
     REQUIRE(ratio80 > 0.4f);
 
-    // ── Test 2 : signal aigu (8 kHz) — doit être fortement atténué ──────────
+    // ── Test 2 : signal aigu (8 kHz) - doit etre fortement attenue ──────────
     filter.reset();
     genSine(L, N, 8000.f, sr);
     genSine(R, N, 8000.f, sr);
@@ -53,16 +53,16 @@ TEST_CASE("T-C1: MonoSubFilter passes 80 Hz and attenuates 8 kHz", "[monosub]") 
     filter.process(L, R, N);
     const float outRms8k = computeRms(L + 1024, N - 1024);
 
-    // Le 8 kHz est >> 120 Hz → atténuation > 20 dB (ratio < 0.1)
+    // Le 8 kHz est >> 120 Hz -> attenuation > 20 dB (ratio < 0.1)
     const float ratio8k = outRms8k / std::max(inRms8k, 1e-10f);
     REQUIRE(ratio8k < 0.1f);
 
-    // Le 8 kHz doit être PLUS atténué que le 80 Hz
+    // Le 8 kHz doit etre PLUS attenue que le 80 Hz
     REQUIRE(ratio8k < ratio80);
 }
 
-// ─── T-C1b : vérifie le coefficient LP à deux sample rates ──────────────────
-// Le filtre doit fonctionner correctement à 44.1 kHz et 48 kHz.
+// ─── T-C1b : verifie le coefficient LP a deux sample rates ──────────────────
+// Le filtre doit fonctionner correctement a 44.1 kHz et 48 kHz.
 TEST_CASE("T-C1b: MonoSubFilter coefficient at different sample rates", "[monosub]") {
     constexpr int N = 4096;
 
@@ -81,7 +81,7 @@ TEST_CASE("T-C1b: MonoSubFilter coefficient at different sample rates", "[monosu
         const float outRms = computeRms(L + N / 2, N / 2);
         const float ratio = outRms / std::max(inRms, 1e-10f);
 
-        // À tout sample rate, le 8 kHz doit être atténué > 20 dB
+        // A tout sample rate, le 8 kHz doit etre attenue > 20 dB
         REQUIRE(ratio < 0.1f);
     }
 }

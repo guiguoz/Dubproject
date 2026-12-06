@@ -11,7 +11,7 @@
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Génère un signal sinusoïdal à `freq` Hz pendant `durationSec` secondes.
+/// Genere un signal sinusoidal a `freq` Hz pendant `durationSec` secondes.
 static std::vector<float> makeSine(float freq, float durationSec, float sr = 44100.0f)
 {
     const int n = static_cast<int>(durationSec * sr);
@@ -22,7 +22,7 @@ static std::vector<float> makeSine(float freq, float durationSec, float sr = 441
     return out;
 }
 
-/// Génère un signal pulsé à `bpm` battements par minute pendant `durationSec` s.
+/// Genere un signal pulse a `bpm` battements par minute pendant `durationSec` s.
 /// Chaque battement est une impulsion gaussienne courte.
 static std::vector<float> makePulsed(float bpm, float durationSec, float sr = 44100.0f)
 {
@@ -43,7 +43,7 @@ static std::vector<float> makePulsed(float bpm, float durationSec, float sr = 44
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-IM1 : analyzeSync retourne immédiatement (synchrone)
+// T-IM1 : analyzeSync retourne immediatement (synchrone)
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-IM1: analyzeSync returns without blocking", "[import]")
 {
@@ -52,16 +52,16 @@ TEST_CASE("T-IM1: analyzeSync returns without blocking", "[import]")
     const auto result = pipeline.analyzeSync(pcm.data(),
                                               static_cast<int>(pcm.size()),
                                               1, 44100.0f, 120.0f);
-    // Si on arrive ici, c'est synchrone. Vérification minimale de struct valide.
+    // Si on arrive ici, c'est synchrone. Verification minimale de struct valide.
     CHECK(result.timeRatio > 0.0f);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-IM2 : sinusoïde ~63 BPM, projectBpm=120 → correction d'octave ≈ 126
+// T-IM2 : sinusoide ~63 BPM, projectBpm=120 -> correction d'octave ≈ 126
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-IM2: octave correction doubles 63 BPM to ~126 at projectBpm=120", "[import]")
 {
-    // Générer un signal pulsé à ~63 BPM (= 60/120 × 2 → moitié de 126)
+    // Generer un signal pulse a ~63 BPM (= 60/120 × 2 -> moitie de 126)
     const auto pcm = makePulsed(63.0f, 10.0f, 44100.0f);
 
     engine::ImportPipeline pipeline;
@@ -69,21 +69,21 @@ TEST_CASE("T-IM2: octave correction doubles 63 BPM to ~126 at projectBpm=120", "
                                               static_cast<int>(pcm.size()),
                                               1, 44100.0f, 120.0f);
 
-    // Le BPM brut doit être proche de 63, le corrigé proche de 126
+    // Le BPM brut doit etre proche de 63, le corrige proche de 126
     INFO("detectedBpm=" << result.detectedBpm
          << " correctedBpm=" << result.correctedBpm);
 
-    // La correction doit avoir doublé le BPM
+    // La correction doit avoir double le BPM
     CHECK(result.correctedBpm > result.detectedBpm * 1.5f);
     CHECK(result.correctedBpm == Catch::Approx(126.0f).margin(15.0f));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-IM3 : roleConfidence < 0.75 → autoLoopSync == false
+// T-IM3 : roleConfidence < 0.75 -> autoLoopSync == false
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-IM3: low roleConfidence disables autoLoopSync", "[import]")
 {
-    // Sans ONNX, roleConfidence = 0 (stub) → autoLoopSync doit être false
+    // Sans ONNX, roleConfidence = 0 (stub) -> autoLoopSync doit etre false
     engine::ImportPipeline pipeline;
     const auto pcm = makePulsed(120.0f, 8.0f, 44100.0f);
     const auto result = pipeline.analyzeSync(pcm.data(),
@@ -94,7 +94,7 @@ TEST_CASE("T-IM3: low roleConfidence disables autoLoopSync", "[import]")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-IM4 : projectBpm == 0 → pas de correction d'octave
+// T-IM4 : projectBpm == 0 -> pas de correction d'octave
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-IM4: projectBpm=0 disables octave correction", "[import]")
 {
@@ -112,7 +112,7 @@ TEST_CASE("T-IM4: projectBpm=0 disables octave correction", "[import]")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-IM5 : silence (30 s de zéros) → autoLoopSync == false
+// T-IM5 : silence (30 s de zeros) -> autoLoopSync == false
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-IM5: silence produces no loopable result", "[import]")
 {
@@ -133,9 +133,9 @@ TEST_CASE("T-IM-OCT: BpmDetector octave correction cases", "[import][bpm]")
 {
     using BPM = engine::analysis::BpmDetector;
 
-    SECTION("60 BPM brut, projectBpm=120 → corrigé ≈ 120")
+    SECTION("60 BPM brut, projectBpm=120 -> corrige ≈ 120")
     {
-        // Générer un signal pulsé à 60 BPM
+        // Generer un signal pulse a 60 BPM
         const auto pcm = makePulsed(60.0f, 12.0f, 44100.0f);
         const auto res = BPM::detectWithOctaveCorrection(
             pcm.data(), static_cast<int>(pcm.size()), 44100.0f, 120.0f);
@@ -143,7 +143,7 @@ TEST_CASE("T-IM-OCT: BpmDetector octave correction cases", "[import][bpm]")
         CHECK(res.bpm == Catch::Approx(120.0f).margin(15.0f));
     }
 
-    SECTION("240 BPM brut, projectBpm=120 → corrigé ≈ 120")
+    SECTION("240 BPM brut, projectBpm=120 -> corrige ≈ 120")
     {
         const auto pcm = makePulsed(240.0f, 12.0f, 44100.0f);
         const auto res = BPM::detectWithOctaveCorrection(
@@ -152,13 +152,13 @@ TEST_CASE("T-IM-OCT: BpmDetector octave correction cases", "[import][bpm]")
         CHECK(res.bpm == Catch::Approx(120.0f).margin(15.0f));
     }
 
-    SECTION("133 BPM brut, projectBpm=120 → reste ≈ 133")
+    SECTION("133 BPM brut, projectBpm=120 -> reste ≈ 133")
     {
         const auto pcm = makePulsed(133.0f, 12.0f, 44100.0f);
         const auto res = BPM::detectWithOctaveCorrection(
             pcm.data(), static_cast<int>(pcm.size()), 44100.0f, 120.0f);
         INFO("raw/corrected bpm=" << res.bpm);
-        // 133 est plus proche de 120 que 66.5 ou 266 → pas de correction
+        // 133 est plus proche de 120 que 66.5 ou 266 -> pas de correction
         CHECK(res.bpm == Catch::Approx(133.0f).margin(15.0f));
     }
 }

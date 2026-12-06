@@ -50,7 +50,7 @@ static void setupLoopSyncImpulse(SlotPlayer& sp, int pcmFrames, float sr, int lo
     sp.armLoopSync(0, loopBeats, 1.0f, 0.0f, 0);
 }
 
-// Rend [0, total) en UN seul bloc, triggers aux offsets absolus donnés.
+// Rend [0, total) en UN seul bloc, triggers aux offsets absolus donnes.
 static std::vector<float> renderSingle(SlotPlayer& sp, double sr, double bpm,
                                        int total, const std::vector<int32_t>& offsets,
                                        const std::vector<EventType>& types = {}) {
@@ -66,8 +66,8 @@ static std::vector<float> renderSingle(SlotPlayer& sp, double sr, double bpm,
     return out;
 }
 
-// Rend [0, total) découpé physiquement aux cuts, mêmes triggers absolus
-// (offset relatif par segment). Référence : découpage == vérité terrain.
+// Rend [0, total) decoupe physiquement aux cuts, memes triggers absolus
+// (offset relatif par segment). Reference : decoupage == verite terrain.
 static std::vector<float> renderSliced(SlotPlayer& sp, double sr, double bpm,
                                        int total, const std::vector<int32_t>& offsets,
                                        const std::vector<int>& cuts,
@@ -94,22 +94,22 @@ static std::vector<float> renderSliced(SlotPlayer& sp, double sr, double bpm,
     return out;
 }
 
-// ─── T-SYNC1 : LoopSync retriggeré à offset N ≡ découpage physique à N ───────
-// Invariant P0-1/P0-2 : le temps utilisé par renderLoopSync() et par l'anchor
-// de handleTrigger() correspond au début absolu réel du sous-bloc/event.
-// Sans le fix : anchor = blockStart et tranche rejouée depuis le début du bloc.
+// ─── T-SYNC1 : LoopSync retriggere a offset N ≡ decoupage physique a N ───────
+// Invariant P0-1/P0-2 : le temps utilise par renderLoopSync() et par l'anchor
+// de handleTrigger() correspond au debut absolu reel du sous-bloc/event.
+// Sans le fix : anchor = blockStart et tranche rejouee depuis le debut du bloc.
 TEST_CASE("T-SYNC1: LoopSync retrigger at offset N equals physical slicing at N", "[sync][p0]") {
     constexpr double sr  = 44100.0;
     constexpr double bpm = 120.0;
     constexpr int pcmFrames = 4096;
     constexpr int loopBeats = 4;
 
-    // Premier offset >= 23 OBLIGATOIRE : le backward-leak pré-fix (segment
-    // [0,K) rendu après dispatch du trigger@K avec anchor=blockStart) n'est
-    // visible que si du contenu non nul tient dans [0,K) — ici le burst à
+    // Premier offset >= 23 OBLIGATOIRE : le backward-leak pre-fix (segment
+    // [0,K) rendu apres dispatch du trigger@K avec anchor=blockStart) n'est
+    // visible que si du contenu non nul tient dans [0,K) - ici le burst a
     // partir du sample ~22 (impulsion frame 1, loop 88200). Avec un premier
-    // offset de 1, les erreurs pré-fix s'annulent exactement et le test est
-    // aveugle (constaté empiriquement).
+    // offset de 1, les erreurs pre-fix s'annulent exactement et le test est
+    // aveugle (constate empiriquement).
     const std::vector<std::pair<int, std::vector<int32_t>>> cases = {
         { 64,   { 30, 63 } },
         { 128,  { 30, 63, 127 } },
@@ -124,9 +124,9 @@ TEST_CASE("T-SYNC1: LoopSync retrigger at offset N equals physical slicing at N"
         setupLoopSyncImpulse(b, pcmFrames, static_cast<float>(sr), loopBeats);
 
         const std::vector<float> single = renderSingle(a, sr, bpm, total, offsets);
-        // Cuts DÉCOUPLÉS des triggers : inclure des frontières SANS event.
-        // (Si cuts == offsets, les deux erreurs pré-fix — anchor=blockStart et
-        // tranche rejouée depuis blockStart — se compensent exactement et le
+        // Cuts DECOUPLES des triggers : inclure des frontieres SANS event.
+        // (Si cuts == offsets, les deux erreurs pre-fix - anchor=blockStart et
+        // tranche rejouee depuis blockStart - se compensent exactement et le
         // test devient aveugle. Les cuts triggerless forcent la divergence.)
         std::vector<int> cuts(offsets.begin(), offsets.end());
         for (int extra : { total / 2, total * 3 / 4 }) {
@@ -142,7 +142,7 @@ TEST_CASE("T-SYNC1: LoopSync retrigger at offset N equals physical slicing at N"
     }
 }
 
-// T-SYNC1b : plusieurs events mixtes (retrigger + release) dans un même buffer.
+// T-SYNC1b : plusieurs events mixtes (retrigger + release) dans un meme buffer.
 TEST_CASE("T-SYNC1b: mixed trigger/release events equal physical slicing", "[sync][p0]") {
     constexpr double sr  = 48000.0;
     constexpr double bpm = 133.7;
@@ -160,18 +160,18 @@ TEST_CASE("T-SYNC1b: mixed trigger/release events equal physical slicing", "[syn
          == renderSliced(b, sr, bpm, total, offsets, cuts, types));
 }
 
-// ─── T-PARTITION : équivalence de partitionnement ────────────────────────────
-// Même séquence rendue en 1×512 vs 8×64 : positions des transients (OneShot)
-// et phase LoopSync bit-identiques. Aucune rampe active (pas d'effet dépendant
-// du block size dans ce chemin) → égalité exacte attendue. Garde-fou principal
-// contre le retour du bug P0-1 (tranche LoopSync décalée après un event).
+// ─── T-PARTITION : equivalence de partitionnement ────────────────────────────
+// Meme sequence rendue en 1×512 vs 8×64 : positions des transients (OneShot)
+// et phase LoopSync bit-identiques. Aucune rampe active (pas d'effet dependant
+// du block size dans ce chemin) -> egalite exacte attendue. Garde-fou principal
+// contre le retour du bug P0-1 (tranche LoopSync decalee apres un event).
 TEST_CASE("T-PARTITION: 1x512 equals 8x64 on transients and LoopSync phase", "[sync][p0]") {
     constexpr double sr  = 44100.0;
     constexpr double bpm = 120.0;
     constexpr int total = 512;
 
     // Slot 0 : LoopSync impulsionnel ; slot 1 : OneShot transients.
-    // Events répartis pour frapper plusieurs sous-blocs dans chaque partition.
+    // Events repartis pour frapper plusieurs sous-blocs dans chaque partition.
     const std::vector<int32_t> offsets = { 0, 70, 200, 511 };
 
     auto setup = [&](SlotPlayer& sp) {
@@ -181,12 +181,12 @@ TEST_CASE("T-PARTITION: 1x512 equals 8x64 on transients and LoopSync phase", "[s
         click.numFrames   = 256;
         click.sampleRate  = static_cast<float>(sr);
         click.data.assign(256, 0.f);
-        click.data[1] = 0.8f;   // frame 0 = 0 → pas de micro-fade
+        click.data[1] = 0.8f;   // frame 0 = 0 -> pas de micro-fade
         sp.loadSlot(1, std::move(click), PlayMode::OneShot);
         sp.setSpatial(1, 0.f, 0.f);
     };
 
-    // Rendu A : 1×512, tous les events à offsets absolus.
+    // Rendu A : 1×512, tous les events a offsets absolus.
     SlotPlayer pa;
     setup(pa);
     auto tsa = makeSyncTS(sr, bpm, 0, total);
@@ -198,7 +198,7 @@ TEST_CASE("T-PARTITION: 1x512 equals 8x64 on transients and LoopSync phase", "[s
     std::vector<float> outA(static_cast<size_t>(total) * 2u, 0.f);
     pa.processBlock(tsa, outA.data(), total, evsA.data(), static_cast<int>(evsA.size()));
 
-    // Rendu B : 8×64, mêmes events absolus (offsets relatifs par segment).
+    // Rendu B : 8×64, memes events absolus (offsets relatifs par segment).
     SlotPlayer pb;
     setup(pb);
     std::vector<float> outB(static_cast<size_t>(total) * 2u, 0.f);
@@ -219,10 +219,10 @@ TEST_CASE("T-PARTITION: 1x512 equals 8x64 on transients and LoopSync phase", "[s
     REQUIRE(outA == outB);
 }
 
-// ─── T-SYNC2 : comptabilité swing (P0-4) ─────────────────────────────────────
-// Un trigger déplacé par swing hors du bloc courant doit être généré
-// exactement dans le bloc contenant son timestamp final : jamais supprimé,
-// jamais clampé, jamais dupliqué. Driver fidèle au live : Transport +
+// ─── T-SYNC2 : comptabilite swing (P0-4) ─────────────────────────────────────
+// Un trigger deplace par swing hors du bloc courant doit etre genere
+// exactement dans le bloc contenant son timestamp final : jamais supprime,
+// jamais clampe, jamais duplique. Driver fidele au live : Transport +
 // Sequencer + scheduler PERSISTANT entre blocs (les events futurs survivent).
 static std::vector<int64_t> collectSwingTriggers(double sr, double bpm, int blockSize,
                                                  int numSteps, float swing,
@@ -238,7 +238,7 @@ static std::vector<int64_t> collectSwingTriggers(double sr, double bpm, int bloc
     TrackPattern pat{};
     pat.numSteps = 16;
     if (stepOneOnly) {
-        pat.steps[1] = true;   // impair → toujours swingué
+        pat.steps[1] = true;   // impair -> toujours swingue
     } else {
         for (int i = 0; i < 16; ++i) pat.steps[i] = true;
     }
@@ -284,7 +284,7 @@ static std::vector<int64_t> expectedSwingTriggers(double sr, double bpm, int num
     return times;
 }
 
-// T-SYNC2a : mêmes timestamps exacts quelle que soit la taille de bloc.
+// T-SYNC2a : memes timestamps exacts quelle que soit la taille de bloc.
 TEST_CASE("T-SYNC2a: swung triggers identical across block sizes", "[sync][p0]") {
     constexpr double bpm = 120.0, sr = 44100.0;
     constexpr int numSteps = 256;
@@ -296,7 +296,7 @@ TEST_CASE("T-SYNC2a: swung triggers identical across block sizes", "[sync][p0]")
     }
 }
 
-// T-SYNC2b : frontières explicites — triggers swingués tombant pile sur
+// T-SYNC2b : frontieres explicites - triggers swingues tombant pile sur
 // blockEnd (offset 0 du bloc suivant) ou blockEnd+1 (offset 1).
 TEST_CASE("T-SYNC2b: swung triggers landing on block edges are exact", "[sync][p0]") {
     constexpr double bpm = 120.0, sr = 44100.0;
@@ -311,10 +311,10 @@ TEST_CASE("T-SYNC2b: swung triggers landing on block edges are exact", "[sync][p
         if (m == 0) sawEdge0 = true;
         if (m == 1) sawEdge1 = true;
     }
-    // Le run couvre ces cas (garde : le test resterait vert sinon par vacuité).
+    // Le run couvre ces cas (garde : le test resterait vert sinon par vacuite).
     REQUIRE(sawEdge0);
     REQUIRE(sawEdge1);
-    // Chacun présent exactement une fois dans le flux émis.
+    // Chacun present exactement une fois dans le flux emis.
     for (int64_t t : expected) {
         const int64_t m = t % block;
         if (m == 0 || m == 1)
@@ -322,8 +322,8 @@ TEST_CASE("T-SYNC2b: swung triggers landing on block edges are exact", "[sync][p
     }
 }
 
-// T-SYNC2c : longue durée — 8192 steps (512 mesures), bloc 64, compte exact,
-// unicité, ordre chronologique. Aucune perte/duplication.
+// T-SYNC2c : longue duree - 8192 steps (512 mesures), bloc 64, compte exact,
+// unicite, ordre chronologique. Aucune perte/duplication.
 TEST_CASE("T-SYNC2c: long-run swing accounting, no loss or duplication", "[sync][p0]") {
     constexpr double bpm = 133.7, sr = 48000.0;
     constexpr int numSteps = 8192;
@@ -338,7 +338,7 @@ TEST_CASE("T-SYNC2c: long-run swing accounting, no loss or duplication", "[sync]
     REQUIRE(std::adjacent_find(times.begin(), times.end()) == times.end());
 }
 
-// T-SYNC2d : clamp d'entrée — swing hors domaine rabattu sur [0,1].
+// T-SYNC2d : clamp d'entree - swing hors domaine rabattu sur [0,1].
 TEST_CASE("T-SYNC2d: swing input clamped to legal domain", "[sync][p0]") {
     constexpr double bpm = 120.0, sr = 44100.0;
     constexpr int numSteps = 128;
@@ -348,7 +348,7 @@ TEST_CASE("T-SYNC2d: swing input clamped to legal domain", "[sync][p0]") {
          == collectSwingTriggers(sr, bpm, 256, numSteps, 0.0f));
 }
 
-// ─── T-SYNC3 : flip de pattern quantisé (P0-3) ───────────────────────────────
+// ─── T-SYNC3 : flip de pattern quantise (P0-3) ───────────────────────────────
 // Driver : Sequencer + scheduler persistant, blocs fixes, collecte des temps.
 static std::vector<int64_t> collectSeqTriggers(Sequencer& seq, double sr, double bpm,
                                                int blockSize, int64_t total) {
@@ -374,8 +374,8 @@ static std::vector<int64_t> collectSeqTriggers(Sequencer& seq, double sr, double
     return times;
 }
 
-// T-SYNC3a : pattern A (tout on) puis stage de B (step0 seul) à la frontière
-// mid-bloc — le flip tombe exactement sur la frontière, pas avant/après.
+// T-SYNC3a : pattern A (tout on) puis stage de B (step0 seul) a la frontiere
+// mid-bloc - le flip tombe exactement sur la frontiere, pas avant/apres.
 TEST_CASE("T-SYNC3a: staged pattern flips exactly at boundary", "[sync][p0]") {
     constexpr double sr = 44100.0, bpm = 120.0;
     constexpr int block = 512;
@@ -394,7 +394,7 @@ TEST_CASE("T-SYNC3a: staged pattern flips exactly at boundary", "[sync][p0]") {
     staged[0].numSteps = 16;
     staged[0].steps[0] = true;
     const int64_t boundary = sampleOfStep(ts, 32);   // 176400, 176400 % 512 = 272
-    REQUIRE(boundary % block != 0);   // garde : frontière vraiment mid-bloc
+    REQUIRE(boundary % block != 0);   // garde : frontiere vraiment mid-bloc
     seq.stageForBoundary(staged, boundary);
 
     const int64_t total = sampleOfStep(ts, 48);
@@ -404,10 +404,10 @@ TEST_CASE("T-SYNC3a: staged pattern flips exactly at boundary", "[sync][p0]") {
     for (int64_t s = 0; s < 32; ++s) expected.push_back(sampleOfStep(ts, s));
     expected.push_back(sampleOfStep(ts, 32));   // B step0 : 32 % 16 == 0
     REQUIRE(times == expected);
-    REQUIRE(!seq.hasStaged());   // stage consommé à la frontière
+    REQUIRE(!seq.hasStaged());   // stage consomme a la frontiere
 }
 
-// T-SYNC3b : clearStaged annule (A persiste) ; publication live immédiate.
+// T-SYNC3b : clearStaged annule (A persiste) ; publication live immediate.
 TEST_CASE("T-SYNC3b: clearStaged cancels, live publish stays immediate", "[sync][p0]") {
     constexpr double sr = 44100.0, bpm = 120.0;
     constexpr int block = 512;
@@ -423,7 +423,7 @@ TEST_CASE("T-SYNC3b: clearStaged cancels, live publish stays immediate", "[sync]
     seq.patterns().publish();
 
     TrackPattern staged[9]{};
-    staged[0].numSteps = 16;   // tout éteint
+    staged[0].numSteps = 16;   // tout eteint
     seq.stageForBoundary(staged, sampleOfStep(ts, 32));
     seq.clearStaged();
     REQUIRE(!seq.hasStaged());
@@ -434,7 +434,7 @@ TEST_CASE("T-SYNC3b: clearStaged cancels, live publish stays immediate", "[sync]
     for (int64_t s = 0; s < 48; ++s) expected.push_back(sampleOfStep(ts, s));
     REQUIRE(times == expected);
 
-    // Édition live : publication immédiate, sans frontière.
+    // Edition live : publication immediate, sans frontiere.
     TrackPattern patB{};
     patB.numSteps = 16;
     patB.steps[0] = true;
@@ -446,10 +446,10 @@ TEST_CASE("T-SYNC3b: clearStaged cancels, live publish stays immediate", "[sync]
     REQUIRE(live == expectedLive);
 }
 
-// ─── T-BOUNDARY : scène à la frontière ───────────────────────────────────────
-// Pattern A (step 15 seul), pattern B (step 0 seul). B armé pendant A :
-// dernier event A et premier event B de part et d'autre de la frontière
-// exacte — pas de B prématuré, pas de cycle A supplémentaire.
+// ─── T-BOUNDARY : scene a la frontiere ───────────────────────────────────────
+// Pattern A (step 15 seul), pattern B (step 0 seul). B arme pendant A :
+// dernier event A et premier event B de part et d'autre de la frontiere
+// exacte - pas de B premature, pas de cycle A supplementaire.
 TEST_CASE("T-BOUNDARY: last A and first B straddle the exact boundary", "[sync][p0]") {
     constexpr double sr = 44100.0, bpm = 120.0;
     constexpr int block = 512;
@@ -482,10 +482,10 @@ TEST_CASE("T-BOUNDARY: last A and first B straddle the exact boundary", "[sync][
     REQUIRE(times[3] == boundary);   // premier B exactement dessus
 }
 
-// ─── T-DRIFT : alignement longue durée ───────────────────────────────────────
+// ─── T-DRIFT : alignement longue duree ───────────────────────────────────────
 // Une loop impulsionnelle LoopSync (frame 1 = 1.0, bypass) rendue sur des
-// centaines de mesures : chaque début de burst tombe EXACTEMENT sur
-// ceil(k*L + L/N) — erreur nulle, aucune accumulation. Streaming (pas de
+// centaines de mesures : chaque debut de burst tombe EXACTEMENT sur
+// ceil(k*L + L/N) - erreur nulle, aucune accumulation. Streaming (pas de
 // gros buffer) sur la matrice SR × BPM × tailles de bloc.
 static std::vector<int64_t> loopBurstStarts(double sr, double bpm, int blockSize,
                                             int numLoops, int pcmFrames = 1024) {
@@ -534,15 +534,15 @@ static std::vector<int64_t> loopBurstStarts(double sr, double bpm, int blockSize
     return starts;
 }
 
-// T-DRIFT1 : 200 mesures, matrice SR × BPM × blocs — erreur de phase BORNÉE.
-// Position idéale (maths réelles) du burst k : p* = k*L + L/N. Le rendu est
-// exact au sample près ; la forme close ceil() utilisée comme référence peut
-// elle-même arrondir d'un sample aux frontières ulp (constaté : k=346 à
-// 48 kHz/133.7 — le rendu avait raison, la formule tort). On assert donc
-// |pos - p*| <= 1 pour chaque k (borne ABSOLUE, indépendante de k : aucune
+// T-DRIFT1 : 200 mesures, matrice SR × BPM × blocs - erreur de phase BORNEE.
+// Position ideale (maths reelles) du burst k : p* = k*L + L/N. Le rendu est
+// exact au sample pres ; la forme close ceil() utilisee comme reference peut
+// elle-meme arrondir d'un sample aux frontieres ulp (constate : k=346 a
+// 48 kHz/133.7 - le rendu avait raison, la formule tort). On assert donc
+// |pos - p*| <= 1 pour chaque k (borne ABSOLUE, independante de k : aucune
 // accumulation possible) + compte exact (aucune perte/duplication).
 TEST_CASE("T-DRIFT1: LoopSync aligned after hundreds of measures", "[sync][drift]") {
-    constexpr int numLoops = 800;   // loopBeats=1 → 200 mesures 4/4
+    constexpr int numLoops = 800;   // loopBeats=1 -> 200 mesures 4/4
     for (double sr : { 44100.0, 48000.0 }) {
         for (double bpm : { 120.0, 133.7 }) {
             const double loopLen = sr * 60.0 / bpm;
@@ -563,7 +563,7 @@ TEST_CASE("T-DRIFT1: LoopSync aligned after hundreds of measures", "[sync][drift
     }
 }
 
-// T-DRIFT2 : identité bit-exact entre tailles de bloc (16 mesures).
+// T-DRIFT2 : identite bit-exact entre tailles de bloc (16 mesures).
 TEST_CASE("T-DRIFT2: bit-identical output across block sizes", "[sync][drift]") {
     constexpr double sr = 44100.0, bpm = 120.0;
     constexpr int measures = 16;
@@ -625,7 +625,7 @@ TEST_CASE("T-DRIFT4: step index round-trips sample offset", "[sync][drift]") {
     }
 }
 
-// T-DRIFT5 : wrap de loop identique mono/stéréo (OneShot + Free bouclé).
+// T-DRIFT5 : wrap de loop identique mono/stereo (OneShot + Free boucle).
 TEST_CASE("T-DRIFT5: loop wrap identical mono vs stereo", "[sync][drift]") {
     constexpr double sr = 44100.0, bpm = 120.0;
     constexpr int frames = 1000;

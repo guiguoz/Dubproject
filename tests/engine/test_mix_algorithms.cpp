@@ -22,9 +22,9 @@ static std::vector<float> makeSine(float freq, int numFrames, float sr = kSR, fl
     return v;
 }
 
-// ─── MIX-1 : classification de contenu (détection par bandes spectrales) ──
+// ─── MIX-1 : classification de contenu (detection par bandes spectrales) ──
 TEST_CASE("MIX-1: content classification via band energies", "[mix]") {
-    // Kick simulé : impulsion basse fréquence courte (attaque forte, sub dominant)
+    // Kick simule : impulsion basse frequence courte (attaque forte, sub dominant)
     {
         std::vector<float> kick(2000, 0.f);
         for (size_t i = 0; i < 300; ++i)
@@ -41,7 +41,7 @@ TEST_CASE("MIX-1: content classification via band energies", "[mix]") {
         CHECK(t == MixContentType::PAD);
     }
 
-    // Hi-hat : bruit haute fréquence court et transitoire très fort
+    // Hi-hat : bruit haute frequence court et transitoire tres fort
     {
         std::vector<float> hat(3000, 0.f);
         unsigned s = 42u;
@@ -55,14 +55,14 @@ TEST_CASE("MIX-1: content classification via band energies", "[mix]") {
         CHECK(t == MixContentType::HIHAT);
     }
 
-    // Silence → OTHER
+    // Silence -> OTHER
     {
         const std::vector<float> silence(1000, 0.f);
         CHECK(detectContentType(silence, kSR) == MixContentType::OTHER);
     }
 }
 
-// ─── MIX-2 : centroïde spectral respecte les plages sémantiques ─────────
+// ─── MIX-2 : centroide spectral respecte les plages semantiques ─────────
 TEST_CASE("MIX-2: spectral centroid within semantic bands", "[mix]") {
     const auto low = estimateSpectralCentroid(makeSine(55.f, static_cast<int>(kSR * 0.5f), kSR), kSR);
     const auto high = estimateSpectralCentroid(makeSine(6000.f, static_cast<int>(kSR * 0.5f), kSR), kSR);
@@ -94,10 +94,10 @@ TEST_CASE("MIX-3: biquad filters are stable (no NaN, bounded output)", "[mix]") 
         maxAbs = std::max(maxAbs, std::abs(s));
     }
     CHECK(maxAbs < 6.f);
-    CHECK(before != x);  // le filtre a réellement modifié le signal
+    CHECK(before != x);  // le filtre a reellement modifie le signal
 }
 
-// ─── MIX-4 : true peak >= sample peak et borné ──────────────────────────
+// ─── MIX-4 : true peak >= sample peak et borne ──────────────────────────
 TEST_CASE("MIX-4: true peak bounds", "[mix]") {
     const auto x = makeSine(1000.f, static_cast<int>(kSR * 0.1f), kSR, 0.9f);
     float samplePeak = 0.f;
@@ -109,7 +109,7 @@ TEST_CASE("MIX-4: true peak bounds", "[mix]") {
     CHECK(calculateTruePeak({}) == 0.f);
 }
 
-// ─── MIX-5 : EQ par rôle + démasquage + sub-ownership restent .finite ──
+// ─── MIX-5 : EQ par role + demasquage + sub-ownership restent .finite ──
 TEST_CASE("MIX-5: role EQ/unmasking/sub-ownership pipelines are stable", "[mix]") {
     MixContentType types[kSlots] = {};
     types[0] = MixContentType::KICK;
@@ -155,7 +155,7 @@ TEST_CASE("MIX-6: target gains and sax clearance", "[mix]") {
     CHECK(saxClearance(MixContentType::LOOP) == Approx(0.85f));
 }
 
-// ─── MIX-7 : spatialisation (mono sub-bass, hat alterné) ───────────────
+// ─── MIX-7 : spatialisation (mono sub-bass, hat alterne) ───────────────
 TEST_CASE("MIX-7: spatialization rules", "[mix]") {
     const auto kick = computeSpatialization(0, MixContentType::KICK, 90.f);
     CHECK(kick.pan == 0.f);
@@ -176,7 +176,7 @@ TEST_CASE("MIX-7: spatialization rules", "[mix]") {
     CHECK(defaultSpatial.pan == 0.f);
 }
 
-// ─── MIX-8 : densité de scène → scale de gain adaptatif ────────────────
+// ─── MIX-8 : densite de scene -> scale de gain adaptatif ────────────────
 TEST_CASE("MIX-8: scene density drives gain scale", "[mix]") {
     SceneSnapshot drop;
     drop.slotActive.fill(true);
@@ -204,7 +204,7 @@ TEST_CASE("MIX-8: scene density drives gain scale", "[mix]") {
     sparse.activeCount   = 1;
     CHECK(densityScale(sparse) == Approx(1.10f));
 
-    // Présence de bass : BASS actif → compensé ; absent → non
+    // Presence de bass : BASS actif -> compense ; absent -> non
     SceneSnapshot withBass;
     withBass.slotTypes[0] = MixContentType::BASS;
     withBass.slotActive[0] = true;
@@ -212,26 +212,26 @@ TEST_CASE("MIX-8: scene density drives gain scale", "[mix]") {
     CHECK(!hasActiveBass(sparse));
 }
 
-// ─── MIX-9 : gain calibré + duck Serum ─────────────────────────────────
+// ─── MIX-9 : gain calibre + duck Serum ─────────────────────────────────
 TEST_CASE("MIX-9: calibrated gain and serum duck", "[mix]") {
-    // kick, density=1.1, clearance=1, truePeak=0.5 → 0.65*1.1/0.5 = 1.43
+    // kick, density=1.1, clearance=1, truePeak=0.5 -> 0.65*1.1/0.5 = 1.43
     const float gKick = computeTargetGain(MixContentType::KICK, 1.10f, 1.00f, 0.50f);
     CHECK(gKick == Approx(1.43f).epsilon(1e-2f));
 
-    // clamp 1.5 : truePeak très faible
+    // clamp 1.5 : truePeak tres faible
     const float gClamp = computeTargetGain(MixContentType::LOOP, 1.10f, 0.85f, 1e-6f);
     CHECK(gClamp == Approx(1.5f));
 
-    // PAD co-localisé au spectre Serum + RMS fort → duck significatif
+    // PAD co-localise au spectre Serum + RMS fort -> duck significatif
     const float ducked = serumDuckGain(1.0f, MixContentType::PAD, 800.f, 1000.f, 0.2f);
     CHECK(ducked < 1.0f);
     CHECK(ducked >= 0.05f);
 
-    // Types « groove » jamais duckés
+    // Types " groove " jamais duckes
     const float noDuck = serumDuckGain(1.0f, MixContentType::KICK, 800.f, 1000.f, 0.2f);
     CHECK(noDuck == Approx(1.0f));
 
-    // RMS trop faible → no-op
+    // RMS trop faible -> no-op
     const float quiet = serumDuckGain(1.0f, MixContentType::PAD, 800.f, 1000.f, 0.01f);
     CHECK(quiet == Approx(1.0f));
 
@@ -242,7 +242,7 @@ TEST_CASE("MIX-9: calibrated gain and serum duck", "[mix]") {
           == MixContentType::KICK);
 }
 
-// ─── MIX-10 : orchestrateur heuristique (déterminisme, finis, gains) ──
+// ─── MIX-10 : orchestrateur heuristique (determinisme, finis, gains) ──
 TEST_CASE("MIX-10: heuristic mix engine is deterministic and finite", "[mix]") {
     MixInputs in;
     in.sampleRate = kSR;
@@ -259,7 +259,7 @@ TEST_CASE("MIX-10: heuristic mix engine is deterministic and finite", "[mix]") {
     const auto a = processHeuristic(in);
     const auto b = processHeuristic(in);
 
-    // Déterminisme bit à bit
+    // Determinisme bit a bit
     for (int i = 0; i < kMixSlots; ++i)
     {
         CHECK(a.pcm[i].size() == b.pcm[i].size());
@@ -270,7 +270,7 @@ TEST_CASE("MIX-10: heuristic mix engine is deterministic and finite", "[mix]") {
         CHECK(a.width[i] == b.width[i]);
     }
 
-    // Finis et bornés
+    // Finis et bornes
     for (int i = 0; i < kMixSlots; ++i)
     {
         if (!in.active[i]) continue;
@@ -280,10 +280,10 @@ TEST_CASE("MIX-10: heuristic mix engine is deterministic and finite", "[mix]") {
         CHECK(a.gain[i] <= 1.5f);
     }
 
-    // PAD reçoit l'écho dub (bpm>0) → pcm modifié vs entrée
+    // PAD recoit l'echo dub (bpm>0) -> pcm modifie vs entree
     CHECK(a.pcm[2].size() == in.pcm[2].size());
 
-    // Slots inactifs non traités
+    // Slots inactifs non traites
     MixInputs sparse = in;
     sparse.active[0] = true;
     sparse.active[1] = false;
@@ -293,17 +293,17 @@ TEST_CASE("MIX-10: heuristic mix engine is deterministic and finite", "[mix]") {
     CHECK(s.pcm[2].empty());
     CHECK(s.pcm[0].size() == in.pcm[0].size());
 
-    // Kick non ducké même si Serum RMS élevé
+    // Kick non ducke meme si Serum RMS eleve
     MixInputs serumMix = in;
     serumMix.serumRms = 0.5f;
     serumMix.serumCentroid = 800.f;
     const auto sm = processHeuristic(serumMix);
-    CHECK(sm.gain[0] == a.gain[0]);  // KICK jamais ducké
+    CHECK(sm.gain[0] == a.gain[0]);  // KICK jamais ducke
 }
 
-// ─── MIX-11 : balance L/R flip les PAD/SYNTH/PERC en excès ──────────────
+// ─── MIX-11 : balance L/R flip les PAD/SYNTH/PERC en exces ──────────────
 TEST_CASE("MIX-11: L/R balancing flips non-critical slots", "[mix]") {
-    // 5 slots pannés à gauche, 1 à droite → flip les PAD gauches
+    // 5 slots pannes a gauche, 1 a droite -> flip les PAD gauches
     std::array<SpatialDecision, kMixSlots> spatials {};
     std::array<bool, kMixSlots> active {};
     std::array<MixContentType, kMixSlots> types {};
@@ -320,7 +320,7 @@ TEST_CASE("MIX-11: L/R balancing flips non-critical slots", "[mix]") {
 
     balanceLeftRight(spatials, active, types);
 
-    // Le PAD (slot 2) a été flippé à droite
+    // Le PAD (slot 2) a ete flippe a droite
     CHECK(spatials[2].pan == Approx(0.5f));
     // La balance globale est revenue proche de 0
     int left = 0, right = 0;
@@ -334,11 +334,11 @@ TEST_CASE("MIX-11: L/R balancing flips non-critical slots", "[mix]") {
     CHECK(right >= 2);
 }
 
-// ─── MIX-12 : capture de l'état persistant depuis MixOutputs ─────────────
+// ─── MIX-12 : capture de l'etat persistant depuis MixOutputs ─────────────
 TEST_CASE("MIX-12: persistent mix state captured from MixOutputs", "[mix]") {
     MixOutputs out;
-    out.pcm[0].assign(100, 0.f);   // slot 0 traité (PCM non vide)
-    out.pcm[2].assign(200, 0.f);   // slot 2 traité
+    out.pcm[0].assign(100, 0.f);   // slot 0 traite (PCM non vide)
+    out.pcm[2].assign(200, 0.f);   // slot 2 traite
     out.gain[0]  = 0.8f;
     out.pan[0]   = -0.3f;
     out.width[0] = 0.4f;
@@ -350,7 +350,7 @@ TEST_CASE("MIX-12: persistent mix state captured from MixOutputs", "[mix]") {
 
     const auto st = mixStateFromOutputs(out);
 
-    // Slot traité → applied, valeurs copiées
+    // Slot traite -> applied, valeurs copiees
     CHECK(st[0].applied);
     CHECK(st[0].gain  == Approx(0.8f));
     CHECK(st[0].pan   == Approx(-0.3f));
@@ -360,7 +360,7 @@ TEST_CASE("MIX-12: persistent mix state captured from MixOutputs", "[mix]") {
     CHECK(st[2].gain  == Approx(1.2f));
     CHECK(st[2].depth == Approx(0.9f));
 
-    // Slot non traité (PCM vide) → défaut non appliqué
+    // Slot non traite (PCM vide) -> defaut non applique
     CHECK_FALSE(st[1].applied);
     CHECK(st[1].gain  == Approx(1.f));
     CHECK(st[1].pan   == Approx(0.f));
@@ -368,7 +368,7 @@ TEST_CASE("MIX-12: persistent mix state captured from MixOutputs", "[mix]") {
     CHECK(st[1].depth == Approx(0.f));
 }
 
-// ─── MIX-13 : round-trip set → get + bornes ───────────────────────────────
+// ─── MIX-13 : round-trip set -> get + bornes ───────────────────────────────
 TEST_CASE("MIX-13: persistent mix state set/get round-trip", "[mix]") {
     MixStateArray st;
 
@@ -380,16 +380,16 @@ TEST_CASE("MIX-13: persistent mix state set/get round-trip", "[mix]") {
     CHECK(s3.width == Approx(0.2f));
     CHECK(s3.depth == Approx(0.3f));
 
-    // Réécriture d'un slot déjà persisté
+    // Reecriture d'un slot deja persiste
     setSlotMixState(st, 3, 0.5f, -0.1f, 0.0f, 0.7f);
     CHECK(slotMixState(st, 3).gain  == Approx(0.5f));
     CHECK(slotMixState(st, 3).depth == Approx(0.7f));
 
-    // Autres slots restent aux défauts
+    // Autres slots restent aux defauts
     CHECK_FALSE(slotMixState(st, 0).applied);
     CHECK(slotMixState(st, 8).gain == Approx(1.f));
 
-    // Hors bornes : no-op (lecture) et écriture ignorée
+    // Hors bornes : no-op (lecture) et ecriture ignoree
     CHECK_FALSE(slotMixState(st, -1).applied);
     CHECK_FALSE(slotMixState(st, 9).applied);
     CHECK_FALSE(slotMixState(st, 100).applied);
@@ -398,7 +398,7 @@ TEST_CASE("MIX-13: persistent mix state set/get round-trip", "[mix]") {
     CHECK(slotMixState(st, 0).gain == Approx(1.f));
 }
 
-// ─── MIX-14 : cohérence état persistant ↔ décisions du mix heuristique ──
+// ─── MIX-14 : coherence etat persistant ↔ decisions du mix heuristique ──
 TEST_CASE("MIX-14: captured state matches heuristic mix outputs", "[mix]") {
     MixInputs in;
     in.sampleRate = kSR;
@@ -432,7 +432,7 @@ TEST_CASE("MIX-14: captured state matches heuristic mix outputs", "[mix]") {
     }
 }
 
-// ─── MIX-15 : toMixInputs — snapshot worker → MixInputs du moteur ──────────
+// ─── MIX-15 : toMixInputs - snapshot worker -> MixInputs du moteur ──────────
 TEST_CASE("MIX-15: worker snapshot maps to engine inputs", "[mix]") {
     MixWorkerInputs w;
     w.masterBpm  = 132.f;
@@ -456,13 +456,13 @@ TEST_CASE("MIX-15: worker snapshot maps to engine inputs", "[mix]") {
     // active = loaded && !muted
     CHECK(in.active[0]);
     CHECK_FALSE(in.active[3]);  // muet
-    CHECK_FALSE(in.active[1]);  // non chargé
+    CHECK_FALSE(in.active[1]);  // non charge
     CHECK(in.detected[0] == MixContentType::KICK);
-    // Scène copiée telle quelle
+    // Scene copiee telle quelle
     CHECK(in.scene.activeCount == 2);
 }
 
-// ─── MIX-16 : runHeuristicMix — orchestration worker complète ──────────────
+// ─── MIX-16 : runHeuristicMix - orchestration worker complete ──────────────
 TEST_CASE("MIX-16: full worker orchestration is deterministic", "[mix]") {
     MixWorkerInputs w;
     w.masterBpm  = 128.f;
@@ -484,7 +484,7 @@ TEST_CASE("MIX-16: full worker orchestration is deterministic", "[mix]") {
     const auto stA = runHeuristicMix(w);
     const auto stB = runHeuristicMix(w);
 
-    // Déterministe : deux exécutions identiques.
+    // Deterministe : deux executions identiques.
     for (int i = 0; i < kMixSlots; ++i) {
         CHECK(stA[i].applied == stB[i].applied);
         CHECK(stA[i].gain  == stB[i].gain);
@@ -493,19 +493,19 @@ TEST_CASE("MIX-16: full worker orchestration is deterministic", "[mix]") {
         CHECK(stA[i].depth == stB[i].depth);
     }
 
-    // Slots chargés actifs → appliqués avec une spatialisation non neutre.
+    // Slots charges actifs -> appliques avec une spatialisation non neutre.
     CHECK(stA[0].applied);
     CHECK(stA[1].applied);
     CHECK(stA[2].applied);
-    // Slot vide / non chargé → non appliqué.
+    // Slot vide / non charge -> non applique.
     CHECK_FALSE(stA[4].applied);
 }
 
-// ─── MIX-17 : serumCompensateDecision — duck volume + carving EQ ──────────
+// ─── MIX-17 : serumCompensateDecision - duck volume + carving EQ ──────────
 TEST_CASE("MIX-17: serum compensation on AI decisions", "[mix]") {
     const MixAiDecision base {0.5f, 0.f, 0.f, 0.f};
 
-    // Serum inactif (rms <= 0.02) → décision inchangée.
+    // Serum inactif (rms <= 0.02) -> decision inchangee.
     {
         const auto c = serumCompensateDecision(
             base, MixContentType::PAD, 1000.f, 2000.f, 0.01f, 0.5f, 0.3f,
@@ -515,7 +515,7 @@ TEST_CASE("MIX-17: serum compensation on AI decisions", "[mix]") {
         CHECK(c.highGain == Approx(0.f));
     }
 
-    // Serum actif, slot spectralement proche (même octave) → duck de volume.
+    // Serum actif, slot spectralement proche (meme octave) -> duck de volume.
     {
         const auto c = serumCompensateDecision(
             base, MixContentType::PAD, 2000.f, 2000.f, 0.10f, 0.f, 0.f,
@@ -524,7 +524,7 @@ TEST_CASE("MIX-17: serum compensation on AI decisions", "[mix]") {
         CHECK(c.volume >= 0.1f);  // plancher V1
     }
 
-    // Serum SYNTH + slot PAD → carving mid/high (midFrac/highFrac × 4, ≥ −6).
+    // Serum SYNTH + slot PAD -> carving mid/high (midFrac/highFrac × 4, >= −6).
     {
         const auto c = serumCompensateDecision(
             base, MixContentType::PAD, 2000.f, 2000.f, 0.10f, 0.5f, 0.25f,
@@ -533,7 +533,7 @@ TEST_CASE("MIX-17: serum compensation on AI decisions", "[mix]") {
         CHECK(c.highGain == Approx(-1.f));   // 0 − 0.25×4
     }
 
-    // Serum PERC (non synthé) → pas de carving, seulement duck si proche.
+    // Serum PERC (non synthe) -> pas de carving, seulement duck si proche.
     {
         const auto c = serumCompensateDecision(
             base, MixContentType::PAD, 2000.f, 2000.f, 0.10f, 0.5f, 0.25f,
@@ -543,7 +543,7 @@ TEST_CASE("MIX-17: serum compensation on AI decisions", "[mix]") {
     }
 }
 
-// ─── MIX-18 : processAiMix — EQ depuis décisions + gain calibré ──────────
+// ─── MIX-18 : processAiMix - EQ depuis decisions + gain calibre ──────────
 TEST_CASE("MIX-18: AI path applies decision EQ and calibrated gain", "[mix]") {
     MixInputs in;
     in.sampleRate = kSR;
@@ -562,7 +562,7 @@ TEST_CASE("MIX-18: AI path applies decision EQ and calibrated gain", "[mix]") {
 
     const auto out = processAiMix(in, decisions);
 
-    // Slots actifs traités → PCM non vide + gain borné.
+    // Slots actifs traites -> PCM non vide + gain borne.
     CHECK_FALSE(out.pcm[0].empty());
     CHECK(out.gain[0] > 0.f);
     CHECK(out.gain[0] <= 1.5f);
@@ -570,11 +570,11 @@ TEST_CASE("MIX-18: AI path applies decision EQ and calibrated gain", "[mix]") {
     CHECK(out.gain[1] > 0.f);
     CHECK(out.gain[1] <= 1.5f);
 
-    // Slot inactif → non traité (gain défaut 0, pan/width neutres).
+    // Slot inactif -> non traite (gain defaut 0, pan/width neutres).
     CHECK(out.pcm[4].empty());
     CHECK(out.gain[4] == Approx(0.f));
 
-    // Volume élevé → gain plus élevé qu'avec volume faible (même PCM).
+    // Volume eleve -> gain plus eleve qu'avec volume faible (meme PCM).
     MixInputs in2 = in;
     std::array<MixAiDecision, 8> dec2 = decisions;
     dec2[0].volume = 0.2f;
@@ -582,7 +582,7 @@ TEST_CASE("MIX-18: AI path applies decision EQ and calibrated gain", "[mix]") {
     CHECK(out2.gain[0] < out.gain[0]);
 }
 
-// ─── MIX-19 : runAiMix — worker IA → état persistant cohérent ─────────────
+// ─── MIX-19 : runAiMix - worker IA -> etat persistant coherent ─────────────
 TEST_CASE("MIX-19: AI worker orchestration produces persistent state", "[mix]") {
     MixWorkerInputs w;
     w.masterBpm  = 128.f;
@@ -608,7 +608,7 @@ TEST_CASE("MIX-19: AI worker orchestration produces persistent state", "[mix]") 
 
     const auto st = runAiMix(w, decisions);
 
-    // Déterministe + slots actifs appliqués.
+    // Deterministe + slots actifs appliques.
     const auto st2 = runAiMix(w, decisions);
     for (int i = 0; i < kMixSlots; ++i) {
         CHECK(st[i].applied == st2[i].applied);
@@ -619,25 +619,25 @@ TEST_CASE("MIX-19: AI worker orchestration produces persistent state", "[mix]") 
     CHECK(st[2].applied);
     CHECK(st[0].gain > 0.f);
     CHECK(st[0].gain <= 1.5f);
-    // Slot non chargé → non appliqué.
+    // Slot non charge -> non applique.
     CHECK_FALSE(st[5].applied);
 }
 
-// ─── MIX-20 : resetMixState — revert du magic mix (étape 5) ───────────────
+// ─── MIX-20 : resetMixState - revert du magic mix (etape 5) ───────────────
 TEST_CASE("MIX-20: resetMixState reverts persistent mix state", "[mix]") {
     MixStateArray st;
     setSlotMixState(st, 0, 0.8f, -0.3f, 0.4f, 0.2f);
     setSlotMixState(st, 3, 1.2f,  0.2f, 0.5f, 0.9f);
     setSlotMixState(st, 7, 0.5f,  0.0f, 0.0f, 0.3f);
 
-    // Avant reset : 3 slots appliqués.
+    // Avant reset : 3 slots appliques.
     CHECK(slotMixState(st, 0).applied);
     CHECK(slotMixState(st, 3).applied);
     CHECK(slotMixState(st, 7).applied);
 
     resetMixState(st);
 
-    // Tout repart aux défauts : gain 1, spatial neutre, applied false.
+    // Tout repart aux defauts : gain 1, spatial neutre, applied false.
     for (int i = 0; i < kMixSlots; ++i) {
         CHECK_FALSE(slotMixState(st, i).applied);
         CHECK(slotMixState(st, i).gain  == Approx(1.f));

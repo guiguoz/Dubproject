@@ -9,9 +9,9 @@
 
 using Catch::Approx;
 
-// Réplique de WaveformCache::computeEnvelope (sans dépendance JUCE)
-// Les tests d'intégration STOPPED_NAV_WAVEFORM et WAVE_CACHE_STALE_CALLBACK
-// requièrent un runtime JUCE (MessageManager) et sont couverts manuellement.
+// Replique de WaveformCache::computeEnvelope (sans dependance JUCE)
+// Les tests d'integration STOPPED_NAV_WAVEFORM et WAVE_CACHE_STALE_CALLBACK
+// requierent un runtime JUCE (MessageManager) et sont couverts manuellement.
 static std::vector<float> computeEnvelope(const std::vector<float>& pcm, int bins = 200)
 {
     if (pcm.empty() || bins <= 0) return {};
@@ -29,7 +29,7 @@ static std::vector<float> computeEnvelope(const std::vector<float>& pcm, int bin
     return env;
 }
 
-// ─── WAVEFORM-1 : computeEnvelope — cas de base ────────────────────────────
+// ─── WAVEFORM-1 : computeEnvelope - cas de base ────────────────────────────
 TEST_CASE("WAVEFORM-1: computeEnvelope returns empty for empty input", "[waveform]")
 {
     CHECK(computeEnvelope({}).empty());
@@ -45,7 +45,7 @@ TEST_CASE("WAVEFORM-2: computeEnvelope returns correct bin count", "[waveform]")
         CHECK(v == Approx(0.5f).epsilon(0.01f));
 }
 
-TEST_CASE("WAVEFORM-3: computeEnvelope silent signal → all zeros", "[waveform]")
+TEST_CASE("WAVEFORM-3: computeEnvelope silent signal -> all zeros", "[waveform]")
 {
     std::vector<float> pcm(1000, 0.f);
     auto env = computeEnvelope(pcm, 50);
@@ -70,8 +70,8 @@ TEST_CASE("WAVEFORM-4: computeEnvelope peak detection", "[waveform]")
     CHECK(maxBin > 0.75f);
 }
 
-// ─── WAVEFORM-5 : assetIdFor — déduplication par (path + trim) ─────────────
-TEST_CASE("WAVEFORM-5: assetIdFor same path same trim → same id", "[waveform]")
+// ─── WAVEFORM-5 : assetIdFor - deduplication par (path + trim) ─────────────
+TEST_CASE("WAVEFORM-5: assetIdFor same path same trim -> same id", "[waveform]")
 {
     auto id1 = engine::assetIdFor("C:/samples/kick.wav", -1, -1);
     auto id2 = engine::assetIdFor("C:/samples/kick.wav", -1, -1);
@@ -79,21 +79,21 @@ TEST_CASE("WAVEFORM-5: assetIdFor same path same trim → same id", "[waveform]"
     CHECK(id1 != 0);
 }
 
-TEST_CASE("WAVEFORM-6: assetIdFor same path different trim → different id", "[waveform]")
+TEST_CASE("WAVEFORM-6: assetIdFor same path different trim -> different id", "[waveform]")
 {
     auto id1 = engine::assetIdFor("C:/samples/kick.wav", 0,   -1);
     auto id2 = engine::assetIdFor("C:/samples/kick.wav", 100, -1);
     CHECK(id1 != id2);
 }
 
-TEST_CASE("WAVEFORM-7: assetIdFor different paths → different ids", "[waveform]")
+TEST_CASE("WAVEFORM-7: assetIdFor different paths -> different ids", "[waveform]")
 {
     auto id1 = engine::assetIdFor("C:/samples/kick.wav",  -1, -1);
     auto id2 = engine::assetIdFor("C:/samples/snare.wav", -1, -1);
     CHECK(id1 != id2);
 }
 
-TEST_CASE("WAVEFORM-8: assetIdFor empty path → 0", "[waveform]")
+TEST_CASE("WAVEFORM-8: assetIdFor empty path -> 0", "[waveform]")
 {
     CHECK(engine::assetIdFor("", -1, -1) == 0);
 }
@@ -106,16 +106,16 @@ TEST_CASE("WAVEFORM-9: assetIdFor normalises case and separators", "[waveform]")
     CHECK(id1 == id2);
 }
 
-// ─── Note : tests d'intégration STOPPED_NAV_WAVEFORM et WAVE_CACHE_STALE_CALLBACK
-// nécessitent le runtime JUCE (MessageManager::callAsync) et des fichiers audio réels.
-// Vérification manuelle :
-//   1. Projet avec scène A (slot 0 = X.wav) et scène B (slot 0 = Y.wav)
-//   2. Transport arrêté → nav A→B : waveform slot 0 doit changer (Y.wav)
-//   3. Nav rapide A→B→A : waveform finale = celle de X.wav (job B annulé)
+// ─── Note : tests d'integration STOPPED_NAV_WAVEFORM et WAVE_CACHE_STALE_CALLBACK
+// necessitent le runtime JUCE (MessageManager::callAsync) et des fichiers audio reels.
+// Verification manuelle :
+//   1. Projet avec scene A (slot 0 = X.wav) et scene B (slot 0 = Y.wav)
+//   2. Transport arrete -> nav A->B : waveform slot 0 doit changer (Y.wav)
+//   3. Nav rapide A->B->A : waveform finale = celle de X.wav (job B annule)
 
 // ─── Tests WaveformThreadPool ─────────────────────────────────────────────────
 
-// Le pool draine la queue complète avant que les workers quittent.
+// Le pool draine la queue complete avant que les workers quittent.
 TEST_CASE("POOL_QUIT_WHILE_JOBS: destructor drains all jobs without deadlock", "[pool]")
 {
     std::atomic<int> count{0};
@@ -133,7 +133,7 @@ TEST_CASE("POOL_QUIT_WHILE_JOBS: destructor drains all jobs without deadlock", "
     CHECK(count.load() == 10);
 }
 
-// Token déjà à true avant enqueue → worker annule avant IO, onResult jamais appelé.
+// Token deja a true avant enqueue -> worker annule avant IO, onResult jamais appele.
 TEST_CASE("POOL_NAV_STRESS: pre-cancelled tokens suppress onResult", "[pool]")
 {
     WaveformThreadPool pool(2);
@@ -141,7 +141,7 @@ TEST_CASE("POOL_NAV_STRESS: pre-cancelled tokens suppress onResult", "[pool]")
 
     for (int i = 0; i < 20; ++i)
     {
-        auto token = std::make_shared<std::atomic<bool>>(true);  // annulé avant enqueue
+        auto token = std::make_shared<std::atomic<bool>>(true);  // annule avant enqueue
         pool.enqueue(token,
             []() -> std::vector<float> { return std::vector<float>(100, 0.1f); },
             [&count](std::vector<float>) { ++count; });
@@ -151,10 +151,10 @@ TEST_CASE("POOL_NAV_STRESS: pre-cancelled tokens suppress onResult", "[pool]")
     CHECK(count.load() == 0);
 }
 
-// Deux enqueueUnique avec le même assetId : second retourne false, résultat livré une seule fois.
+// Deux enqueueUnique avec le meme assetId : second retourne false, resultat livre une seule fois.
 TEST_CASE("POOL_DEDUP: enqueueUnique delivers result exactly once", "[pool]")
 {
-    WaveformThreadPool pool(1);  // un seul worker pour la déterminisme
+    WaveformThreadPool pool(1);  // un seul worker pour la determinisme
     std::atomic<int> count{0};
 
     const engine::AssetId id = engine::assetIdFor("some/file.wav", -1, -1);

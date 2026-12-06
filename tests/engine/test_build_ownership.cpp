@@ -1,19 +1,19 @@
-// test_build_ownership.cpp — BUILD slot event ownership
+// test_build_ownership.cpp - BUILD slot event ownership
 //
 // Invariant principal :
-//   TransitionPolicy::apply() peut décaler atSample et réordonner les events
+//   TransitionPolicy::apply() peut decaler atSample et reordonner les events
 //   par atSample (re-sort), mais ne doit JAMAIS modifier event.slot ni
-//   transférer l'ownership d'un event vers un autre slot.
+//   transferer l'ownership d'un event vers un autre slot.
 //
-//   La comparaison DOIT être par comptage (events per slot), pas par position,
+//   La comparaison DOIT etre par comptage (events per slot), pas par position,
 //   car le re-sort final change l'ordre des events dans le tableau.
 //
 //   KEEP slots : aucun PcmFlip, aucun GainRamp de transition, aucun Release.
-//   → slotActiveAt ne sera jamais positionné pour un KEEP slot
-//   → GateRejected KEEP == 0 par construction.
+//   -> slotActiveAt ne sera jamais positionne pour un KEEP slot
+//   -> GateRejected KEEP == 0 par construction.
 //
-// Résultat attendu sur HEAD : BUILD BUG NOT REPRODUCED.
-// apply() ne modifie jamais event.slot — seul atSample est décalé.
+// Resultat attendu sur HEAD : BUILD BUG NOT REPRODUCED.
+// apply() ne modifie jamais event.slot - seul atSample est decale.
 
 #include <catch2/catch_test_macros.hpp>
 #include "engine/TransitionPolicy.h"
@@ -25,7 +25,7 @@
 using namespace engine;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Helper : scène avec N slots actifs, roles assignés individuellement.
+// Helper : scene avec N slots actifs, roles assignes individuellement.
 // ─────────────────────────────────────────────────────────────────────────────
 static SceneData makeScene(const std::vector<std::pair<std::string, SlotRole>>& slots)
 {
@@ -48,14 +48,14 @@ static SceneData makeScene(const std::vector<std::pair<std::string, SlotRole>>& 
 // ─────────────────────────────────────────────────────────────────────────────
 // BuildPcmFlipOffsetsStayWithTheirSlot
 //
-// A : KICK (slot0) + BASS (slot1)   → KEEP
-// B : KICK + BASS + HAT + PERC + PAD + FX  → KEEP(0,1) + ENTER(2,3,4,5)
+// A : KICK (slot0) + BASS (slot1)   -> KEEP
+// B : KICK + BASS + HAT + PERC + PAD + FX  -> KEEP(0,1) + ENTER(2,3,4,5)
 //
-// Après apply(), le re-sort réordonne les events par atSample.
-// Le champ event.slot n'est JAMAIS modifié par apply() — seul atSample change.
+// Apres apply(), le re-sort reordonne les events par atSample.
+// Le champ event.slot n'est JAMAIS modifie par apply() - seul atSample change.
 //
-// Vérification correcte : compter les events par slot avant et après apply.
-// La distribution (slot → count) doit être identique.
+// Verification correcte : compter les events par slot avant et apres apply.
+// La distribution (slot -> count) doit etre identique.
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("BuildPcmFlipOffsetsStayWithTheirSlot", "[policy][build][ownership]")
 {
@@ -82,17 +82,17 @@ TEST_CASE("BuildPcmFlipOffsetsStayWithTheirSlot", "[policy][build][ownership]")
     PolicyContext ctx{sr, 120.0, 4, 4, T};
     REQUIRE(TransitionPolicy::choose(plan) == PolicyType::Build);
 
-    // ── Capturer la distribution slot→count avant apply() ───────────────────
-    // (La comparaison DOIT être par count, pas par position : le re-sort final
-    // dans apply() réordonne les events par atSample sans modifier event.slot.)
+    // ── Capturer la distribution slot->count avant apply() ───────────────────
+    // (La comparaison DOIT etre par count, pas par position : le re-sort final
+    // dans apply() reordonne les events par atSample sans modifier event.slot.)
     std::array<int, kMaxSlots> countBefore{};
     for (int i = 0; i < plan.numEvents; ++i)
         countBefore[plan.events[i].slot]++;
 
     TransitionPolicy::apply(plan, ctx);
 
-    // ── Invariant A : le nombre d'events par slot est inchangé ──────────────
-    // apply() ne modifie jamais event.slot (seul atSample est décalé).
+    // ── Invariant A : le nombre d'events par slot est inchange ──────────────
+    // apply() ne modifie jamais event.slot (seul atSample est decale).
     std::array<int, kMaxSlots> countAfter{};
     for (int i = 0; i < plan.numEvents; ++i)
         countAfter[plan.events[i].slot]++;
@@ -102,8 +102,8 @@ TEST_CASE("BuildPcmFlipOffsetsStayWithTheirSlot", "[policy][build][ownership]")
         CHECK(countAfter[s] == countBefore[s]);
     }
 
-    // ── Invariant B : KEEP slots (0=KICK, 1=BASS) — zéro event ─────────────
-    // Garantit GateRejected==0 pour KEEP : slotActiveAt ne sera jamais repoussé.
+    // ── Invariant B : KEEP slots (0=KICK, 1=BASS) - zero event ─────────────
+    // Garantit GateRejected==0 pour KEEP : slotActiveAt ne sera jamais repousse.
     CHECK(plan.slots[0].action == SlotPlanAction::Keep);
     CHECK(plan.slots[1].action == SlotPlanAction::Keep);
     int eventsOnKeep = 0;
@@ -121,7 +121,7 @@ TEST_CASE("BuildPcmFlipOffsetsStayWithTheirSlot", "[policy][build][ownership]")
                 && plan.events[i].slot == s)
             {
                 CHECK(plan.events[i].slot == s);     // ownership strict
-                CHECK(plan.events[i].atSample >= T); // activation après T
+                CHECK(plan.events[i].atSample >= T); // activation apres T
                 foundFlip = true;
             }
         }
@@ -138,7 +138,7 @@ TEST_CASE("BuildPcmFlipOffsetsStayWithTheirSlot", "[policy][build][ownership]")
     for (int64_t t : flipTimes)
         CHECK(t >= T);
 
-    // Vérifier que toutes les activations sont distinctes (pas de collision)
+    // Verifier que toutes les activations sont distinctes (pas de collision)
     std::sort(flipTimes.begin(), flipTimes.end());
     for (size_t i = 1; i < flipTimes.size(); ++i) {
         INFO("flipTimes[" << i << "]=" << flipTimes[i]
@@ -148,7 +148,7 @@ TEST_CASE("BuildPcmFlipOffsetsStayWithTheirSlot", "[policy][build][ownership]")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Stress A→B→A→B ×100 : KEEP slots ne reçoivent jamais d'events
+// Stress A->B->A->B ×100 : KEEP slots ne recoivent jamais d'events
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("BuildPcmFlipOwnership: stress A->B->A->B x100", "[policy][build][ownership][stress]")
 {
@@ -180,13 +180,13 @@ TEST_CASE("BuildPcmFlipOwnership: stress A->B->A->B x100", "[policy][build][owne
         PolicyContext ctx{sr, 120.0, 4, 4, T};
         TransitionPolicy::apply(plan, ctx);
 
-        // Distribution slot→count identique avant/après est garantie par apply()
-        // On vérifie l'invariant KEEP : zéro event pour les slots KEEP
+        // Distribution slot->count identique avant/apres est garantie par apply()
+        // On verifie l'invariant KEEP : zero event pour les slots KEEP
         for (int i = 0; i < plan.numEvents; ++i) {
             const int s = plan.events[i].slot;
             if (plan.slots[s].action == SlotPlanAction::Keep) {
                 FAIL("iter=" << iter << " slot=" << s
-                     << " est KEEP mais reçoit event type="
+                     << " est KEEP mais recoit event type="
                      << (int)plan.events[i].type);
             }
         }
@@ -198,14 +198,14 @@ TEST_CASE("BuildPcmFlipOwnership: stress A->B->A->B x100", "[policy][build][owne
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// GateRejected KEEP == 0 — preuve structurelle
+// GateRejected KEEP == 0 - preuve structurelle
 //
-// Après BUILD apply(), KEEP slots ont zéro event dans le plan.
+// Apres BUILD apply(), KEEP slots ont zero event dans le plan.
 // TransitionEngine n'appellera donc jamais setSlotActiveAt pour ces slots.
-// slotActiveAt[KEEP] reste 0 → gate toujours ouvert → GateRejected == 0.
+// slotActiveAt[KEEP] reste 0 -> gate toujours ouvert -> GateRejected == 0.
 //
-// On vérifie la condition structurelle (aucun event KEEP) qui garantit
-// l'invariant à l'exécution sans nécessiter une simulation complète.
+// On verifie la condition structurelle (aucun event KEEP) qui garantit
+// l'invariant a l'execution sans necessiter une simulation complete.
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("GateRejectedKEEP == 0: aucun event KEEP dans le plan BUILD", "[policy][build][ownership][gate]")
 {
@@ -233,28 +233,28 @@ TEST_CASE("GateRejectedKEEP == 0: aucun event KEEP dans le plan BUILD", "[policy
     REQUIRE(TransitionPolicy::choose(plan) == PolicyType::Build);
     TransitionPolicy::apply(plan, ctx);
 
-    // Précondition : slots 0 et 1 sont KEEP
+    // Precondition : slots 0 et 1 sont KEEP
     REQUIRE(plan.slots[0].action == SlotPlanAction::Keep);
     REQUIRE(plan.slots[1].action == SlotPlanAction::Keep);
 
     // Aucun event ne concerne un slot KEEP
-    // → TransitionEngine ne modifiera jamais slotActiveAt pour ces slots
-    // → GateRejected KEEP == 0 par construction
+    // -> TransitionEngine ne modifiera jamais slotActiveAt pour ces slots
+    // -> GateRejected KEEP == 0 par construction
     int eventsOnKeep = 0;
     for (int i = 0; i < plan.numEvents; ++i)
         if (plan.events[i].slot == 0 || plan.events[i].slot == 1)
             eventsOnKeep++;
     CHECK(eventsOnKeep == 0);
 
-    // Vérification Sequencer : slotActiveAt[KEEP] == 0 après simulation TransitionEngine
+    // Verification Sequencer : slotActiveAt[KEEP] == 0 apres simulation TransitionEngine
     // (TransitionEngine appelle setSlotActiveAt uniquement pour les PcmFlip events)
     Sequencer seq;
     for (int i = 0; i < plan.numEvents; ++i)
         if (plan.events[i].type == PlanEventType::PcmFlip)
             seq.setSlotActiveAt(plan.events[i].slot, plan.events[i].atSample);
 
-    // Les slots KEEP n'ont pas reçu de setSlotActiveAt → leur gate est ouvert (==0)
-    // On le vérifie en générant des triggers dans une fenêtre longue et en comptant
+    // Les slots KEEP n'ont pas recu de setSlotActiveAt -> leur gate est ouvert (==0)
+    // On le verifie en generant des triggers dans une fenetre longue et en comptant
     TrackPattern pat;
     pat.numSteps = 16;
     for (int s = 0; s < 16; ++s) pat.steps[s] = true;
@@ -271,7 +271,7 @@ TEST_CASE("GateRejectedKEEP == 0: aucun event KEEP dans le plan BUILD", "[policy
     ts.samplesPerStep = static_cast<double>(beatSamples) / 4.0;
     ts.playing        = true;
 
-    // Fenêtre démarrant bien avant T (KEEP toujours actif, ENTER inactifs)
+    // Fenetre demarrant bien avant T (KEEP toujours actif, ENTER inactifs)
     const int64_t blockStart = 0;
     const int64_t blockLen   = T;  // [0, T) : avant toute activation ENTER
 
@@ -284,6 +284,6 @@ TEST_CASE("GateRejectedKEEP == 0: aucun event KEEP dans le plan BUILD", "[policy
             if (ev.slot == 0 || ev.slot == 1) keepTriggered++;
         });
 
-    // slotActiveAt[0] == slotActiveAt[1] == 0 → tous les triggers passent
+    // slotActiveAt[0] == slotActiveAt[1] == 0 -> tous les triggers passent
     CHECK(keepTriggered > 0);
 }

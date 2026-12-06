@@ -22,13 +22,13 @@ static TransportState makeTS(double sr = 44100.0, double bpm = 120.0) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-SEQ1 : step tombant mi-bloc → trigger à l'offset exact
+// T-SEQ1 : step tombant mi-bloc -> trigger a l'offset exact
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-SEQ1: step mid-block triggers at exact offset", "[sequencer]") {
     const auto ts = makeTS(44100.0, 120.0); // samplesPerStep = 5512.5
 
     // Trouver un bloc qui contient un step en milieu de bloc
-    // step 1 commence à ceil(5512.5) = 5513
+    // step 1 commence a ceil(5512.5) = 5513
     // bloc qui le contient : blockStart = 5513 - 200 = 5313, taille 512
     const int64_t stepSample = sampleOfStep(ts, 1); // 5513
     const int64_t blockStart = stepSample - 200;
@@ -52,7 +52,7 @@ TEST_CASE("T-SEQ1: step mid-block triggers at exact offset", "[sequencer]") {
     REQUIRE(ev.slot == 0);
     REQUIRE(ev.time == stepSample);
 
-    // Vérifier l'offset via processBlock
+    // Verifier l'offset via processBlock
     int callCount = 0;
     int32_t capturedOffset = -1;
     sched.processBlock(blockStart, numSamples, [&](int32_t offset, const EngineEvent&) {
@@ -64,13 +64,13 @@ TEST_CASE("T-SEQ1: step mid-block triggers at exact offset", "[sequencer]") {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-SEQ2 : swing 60% → steps impairs décalés de la valeur théorique ±1 sample
+// T-SEQ2 : swing 60% -> steps impairs decales de la valeur theorique +-1 sample
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-SEQ2: swing 60% shifts odd steps by expected amount", "[sequencer]") {
     const auto ts = makeTS(44100.0, 120.0); // samplesPerStep = 5512.5
 
     const float swingFactor = 0.6f;
-    // Décalage attendu = round(0.6 * 5512.5) = round(3307.5) = 3308
+    // Decalage attendu = round(0.6 * 5512.5) = round(3307.5) = 3308
     const int64_t expectedSwing = static_cast<int64_t>(
         std::round(static_cast<double>(swingFactor) * ts.samplesPerStep));
 
@@ -84,9 +84,9 @@ TEST_CASE("T-SEQ2: swing 60% shifts odd steps by expected amount", "[sequencer]"
         seq.patterns().flip();
     }
 
-    // Bloc large qui couvre les steps 0 et 1 (step 1 avec swing tombe à 5513+3308=8821)
+    // Bloc large qui couvre les steps 0 et 1 (step 1 avec swing tombe a 5513+3308=8821)
     // step 0 = 0, step 1 no swing = 5513, step 1 with swing = 5513 + 3308 = 8821
-    // step 2 = ceil(2 * 5512.5) = 11025 → juste après notre bloc
+    // step 2 = ceil(2 * 5512.5) = 11025 -> juste apres notre bloc
     const int64_t blockStart = 0;
     const int32_t numSamples = 9000; // couvre step 0 (0) et step 1+swing (8821)
 
@@ -101,16 +101,16 @@ TEST_CASE("T-SEQ2: swing 60% shifts odd steps by expected amount", "[sequencer]"
     REQUIRE(ev0.type == EventType::Trigger);
     REQUIRE(ev0.time == sampleOfStep(ts, 0));
 
-    // step 1 (impair) : décalé de expectedSwing
+    // step 1 (impair) : decale de expectedSwing
     const EngineEvent& ev1 = sched.at(1);
     REQUIRE(ev1.type == EventType::Trigger);
     const int64_t actualSwing = ev1.time - sampleOfStep(ts, 1);
-    // Tolérance ±1 sample (round peut différer)
+    // Tolerance +-1 sample (round peut differer)
     REQUIRE(std::abs(static_cast<long long>(actualSwing - expectedSwing)) <= 1LL);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-SEQ3 : 15 min à 140 BPM → écart entre trigger n et n+1 CONSTANT (±0 sample)
+// T-SEQ3 : 15 min a 140 BPM -> ecart entre trigger n et n+1 CONSTANT (+-0 sample)
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-SEQ3: no drift over 15 minutes at 140 BPM", "[sequencer]") {
     const double sr      = 44100.0;
@@ -148,7 +148,7 @@ TEST_CASE("T-SEQ3: no drift over 15 minutes at 140 BPM", "[sequencer]") {
 
     REQUIRE(!triggerTimes.empty());
 
-    // Vérifier que l'écart entre triggers consécutifs est constant (samplesPerStep)
+    // Verifier que l'ecart entre triggers consecutifs est constant (samplesPerStep)
     // sampleOfStep(N+1) - sampleOfStep(N) = ceil((N+1)*sps) - ceil(N*sps)
     // Peut valoir floor(sps) ou ceil(sps), mais pas plus.
     const int64_t expectedGapLow  = static_cast<int64_t>(std::floor(ts.samplesPerStep));
@@ -156,14 +156,14 @@ TEST_CASE("T-SEQ3: no drift over 15 minutes at 140 BPM", "[sequencer]") {
 
     for (size_t i = 1; i < triggerTimes.size(); ++i) {
         const int64_t gap = triggerTimes[i] - triggerTimes[i - 1];
-        // L'écart doit être exactement floor ou ceil de samplesPerStep (pas de dérive)
+        // L'ecart doit etre exactement floor ou ceil de samplesPerStep (pas de derive)
         REQUIRE(gap >= expectedGapLow);
         REQUIRE(gap <= expectedGapHigh);
     }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-SEQ4 : patterns de longueurs mixtes (16/32/64) alignés sur 10 000 steps
+// T-SEQ4 : patterns de longueurs mixtes (16/32/64) alignes sur 10 000 steps
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-SEQ4: mixed pattern lengths 16/32/64 over 10000 steps", "[sequencer]") {
     const auto ts = makeTS(44100.0, 120.0); // samplesPerStep = 5512.5
@@ -174,7 +174,7 @@ TEST_CASE("T-SEQ4: mixed pattern lengths 16/32/64 over 10000 steps", "[sequencer
         TrackPattern* p = seq.patterns().writeBuffer(0);
         p->numSteps     = 16;
         p->steps[0]     = true;
-        // tous les autres à false (initialisés à false par défaut)
+        // tous les autres a false (initialises a false par defaut)
     }
     // slot 1 : 32 steps, seulement step 0
     {
@@ -213,22 +213,22 @@ TEST_CASE("T-SEQ4: mixed pattern lengths 16/32/64 over 10000 steps", "[sequencer
         blockStart += numSamples;
     }
 
-    // Sur numSteps steps numérotés [0, numSteps), le step 0 du pattern
-    // se déclenche à chaque multiple du numSteps du pattern.
-    // Multiples de N dans [0, numSteps) : 0, N, 2N, ... → floor((numSteps-1)/N) + 1
+    // Sur numSteps steps numerotes [0, numSteps), le step 0 du pattern
+    // se declenche a chaque multiple du numSteps du pattern.
+    // Multiples de N dans [0, numSteps) : 0, N, 2N, ... -> floor((numSteps-1)/N) + 1
     auto expectedCount = [&](int64_t patLen) -> int {
         return static_cast<int>((numSteps - 1) / patLen + 1);
     };
-    // slot 0 (16 steps) : steps 0,16,32,...,9984 → 625 déclenchements
+    // slot 0 (16 steps) : steps 0,16,32,...,9984 -> 625 declenchements
     REQUIRE(slot0Count == expectedCount(16));
-    // slot 1 (32 steps) : steps 0,32,64,...,9984 → 313 déclenchements
+    // slot 1 (32 steps) : steps 0,32,64,...,9984 -> 313 declenchements
     REQUIRE(slot1Count == expectedCount(32));
-    // slot 2 (64 steps) : steps 0,64,128,...,9984 → 157 déclenchements
+    // slot 2 (64 steps) : steps 0,64,128,...,9984 -> 157 declenchements
     REQUIRE(slot2Count == expectedCount(64));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-SCHED1 : kNextBlock → exécution à offset 0
+// T-SCHED1 : kNextBlock -> execution a offset 0
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-SCHED1: kNextBlock event dispatched at offset 0", "[scheduler]") {
     EventScheduler sched;
@@ -249,12 +249,12 @@ TEST_CASE("T-SCHED1: kNextBlock event dispatched at offset 0", "[scheduler]") {
 
     REQUIRE(callCount == 1);
     REQUIRE(capturedOffset == 0);
-    // Après traitement, la file doit être vide
+    // Apres traitement, la file doit etre vide
     REQUIRE(sched.size() == 0);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-SCHED2 : overflow à 257 événements → drop + compteur > 0
+// T-SCHED2 : overflow a 257 evenements -> drop + compteur > 0
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-SCHED2: overflow at 257 events increments overflow counter", "[scheduler]") {
     EventScheduler sched;
@@ -267,19 +267,19 @@ TEST_CASE("T-SCHED2: overflow at 257 events increments overflow counter", "[sche
         sched.push(ev);
     }
 
-    // Les 256 premiers sont acceptés, le 257e est droppé
+    // Les 256 premiers sont acceptes, le 257e est droppe
     REQUIRE(sched.size() == 256);
     REQUIRE(sched.overflowCount() > 0);
     REQUIRE(sched.overflowCount() == 1);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-SCHED3 : split-processing — callback dans l'ordre chronologique
+// T-SCHED3 : split-processing - callback dans l'ordre chronologique
 // ─────────────────────────────────────────────────────────────────────────────
 TEST_CASE("T-SCHED3: processBlock calls callback in chronological order", "[scheduler]") {
     EventScheduler sched;
 
-    // Insérer des événements dans le désordre
+    // Inserer des evenements dans le desordre
     const int64_t blockStart = 1000;
     const int32_t numSamples = 512;
 
@@ -289,7 +289,7 @@ TEST_CASE("T-SCHED3: processBlock calls callback in chronological order", "[sche
     e2.time = blockStart + 200; e2.type = EventType::Mute;     e2.slot = 1;
     eNext.time = kNextBlock;    eNext.type = EventType::Unmute; eNext.slot = 5;
 
-    // Push dans le désordre
+    // Push dans le desordre
     sched.push(e3);
     sched.push(e1);
     sched.push(eNext);
@@ -319,6 +319,6 @@ TEST_CASE("T-SCHED3: processBlock calls callback in chronological order", "[sche
     REQUIRE(offsets[3] == 400);
     REQUIRE(types[3] == EventType::Release);
 
-    // File vide après traitement
+    // File vide apres traitement
     REQUIRE(sched.size() == 0);
 }

@@ -9,7 +9,7 @@ using namespace engine;
 static constexpr float kSR = 44100.f;
 static constexpr int   kBlock = 512;
 
-// Générer une sinusoïde
+// Generer une sinusoide
 static std::vector<float> makeSine(float freq, int numFrames, float sr = kSR, float amp = 0.5f) {
     std::vector<float> v(static_cast<size_t>(numFrames));
     for (int i = 0; i < numFrames; ++i)
@@ -17,19 +17,19 @@ static std::vector<float> makeSine(float freq, int numFrames, float sr = kSR, fl
     return v;
 }
 
-// ─── T-MX2 : sidechain kick → bass module à la période du kick, profondeur ≤ 4 dB ──
+// ─── T-MX2 : sidechain kick -> bass module a la periode du kick, profondeur <= 4 dB ──
 TEST_CASE("T-MX2: sidechain kick modulates bass at kick period, depth <= 4 dB", "[automix]") {
     AutoMixDub mix;
     mix.prepare(kSR);
 
-    // Impulsion kick (train d'impulsions à 120 BPM ≈ 22050 samples d'intervalle)
+    // Impulsion kick (train d'impulsions a 120 BPM ≈ 22050 samples d'intervalle)
     const int kickPeriod = static_cast<int>(kSR * 60.f / 120.f);  // 22050
 
     SlotRole roles[kMaxSlots] = {};
     roles[0] = SlotRole::Kick;
     roles[1] = SlotRole::Bass;
 
-    // Pousser plusieurs blocs avec kick périodique
+    // Pousser plusieurs blocs avec kick periodique
     float maxEnvHigh = 0.f, maxEnvLow = 0.f;
     int sampleCount = 0;
     bool kickActive = false;
@@ -38,7 +38,7 @@ TEST_CASE("T-MX2: sidechain kick modulates bass at kick period, depth <= 4 dB", 
         std::vector<float> kickL(kBlock, 0.f), kickR(kBlock, 0.f);
         std::vector<float> bassL(kBlock, 0.1f), bassR(kBlock, 0.1f);
 
-        // Simuler une impulsion au début de chaque période de kick
+        // Simuler une impulsion au debut de chaque periode de kick
         for (int i = 0; i < kBlock; ++i) {
             if ((sampleCount + i) % kickPeriod < 100)  // impulsion 100 samples
                 kickL[i] = kickR[i] = 0.8f;
@@ -59,16 +59,16 @@ TEST_CASE("T-MX2: sidechain kick modulates bass at kick period, depth <= 4 dB", 
         sampleCount += kBlock;
     }
 
-    // Le sidechain doit avoir produit une modulation (enveloppe ≠ 0)
+    // Le sidechain doit avoir produit une modulation (enveloppe != 0)
     REQUIRE(maxEnvHigh > 0.01f);
 
-    // Vérifier que la réduction max est ≤ 4 dB (= facteur ≥ 0.631)
+    // Verifier que la reduction max est <= 4 dB (= facteur >= 0.631)
     const float minGain = std::pow(10.f, -4.f / 20.f);
     REQUIRE(minGain >= 0.62f);
     REQUIRE(minGain <= 1.0f);
 }
 
-// ─── T-MX3 : aucune décision ne saute (dérivée du gain bornée) ───────────────
+// ─── T-MX3 : aucune decision ne saute (derivee du gain bornee) ───────────────
 TEST_CASE("T-MX3: gain decisions do not jump (bounded derivative)", "[automix]") {
     AutoMixDub mix;
     mix.prepare(kSR);
@@ -83,7 +83,7 @@ TEST_CASE("T-MX3: gain decisions do not jump (bounded derivative)", "[automix]")
     float prevGain1 = 1.f;
 
     for (int cycle = 0; cycle < 50; ++cycle) {
-        // Signal sinusoïdal pour chaque slot
+        // Signal sinusoidal pour chaque slot
         auto kick = makeSine(80.f,  kBlock, kSR, 0.5f);
         auto bass = makeSine(55.f,  kBlock, kSR, 0.3f);
 
@@ -95,8 +95,8 @@ TEST_CASE("T-MX3: gain decisions do not jump (bounded derivative)", "[automix]")
         const float g0 = mix.advanceGainRamp(0, kBlock);
         const float g1 = mix.advanceGainRamp(1, kBlock);
 
-        // Variation max par cycle : rampe exponentielle → pas de saut brusque
-        // τ = 30 ms ≈ 1323 samples à 44100 Hz → en 512 samples, changement < 33%
+        // Variation max par cycle : rampe exponentielle -> pas de saut brusque
+        // τ = 30 ms ≈ 1323 samples a 44100 Hz -> en 512 samples, changement < 33%
         const float delta0 = std::abs(g0 - prevGain0);
         const float delta1 = std::abs(g1 - prevGain1);
         REQUIRE(delta0 < 0.5f);  // pas de saut brutal
@@ -107,7 +107,7 @@ TEST_CASE("T-MX3: gain decisions do not jump (bounded derivative)", "[automix]")
     }
 }
 
-// ─── T-MX4 : mix silencieux → pas de NaN/dérive, retour aux défauts ──────────
+// ─── T-MX4 : mix silencieux -> pas de NaN/derive, retour aux defauts ──────────
 TEST_CASE("T-MX4: silent mix produces no NaN or drift", "[automix]") {
     AutoMixDub mix;
     mix.prepare(kSR);
@@ -131,16 +131,16 @@ TEST_CASE("T-MX4: silent mix produces no NaN or drift", "[automix]") {
             REQUIRE(g == g);  // NaN != NaN
             REQUIRE(d == d);
 
-            // Les gains doivent converger vers la zone neutre (pas de dérive)
+            // Les gains doivent converger vers la zone neutre (pas de derive)
             REQUIRE(g >= 0.0f);
-            REQUIRE(g <= 100.f);  // borne large anti-dérive
+            REQUIRE(g <= 100.f);  // borne large anti-derive
             REQUIRE(d >= 0.0f);
             REQUIRE(d <= 1.0f);
         }
     }
 }
 
-// ─── T-MX5 : déterminisme (deux runs identiques → décisions identiques) ──────
+// ─── T-MX5 : determinisme (deux runs identiques -> decisions identiques) ──────
 TEST_CASE("T-MX5: two identical runs produce identical decisions", "[automix]") {
     auto runMix = [&]() -> std::vector<float> {
         AutoMixDub mix;
@@ -176,16 +176,16 @@ TEST_CASE("T-MX5: two identical runs produce identical decisions", "[automix]") 
         REQUIRE(run1[i] == run2[i]);
 }
 
-// ─── T-MX6 : règle 1 de bout en bout (mesure → décision → application) ───────
-TEST_CASE("T-MX6: rule 1 end-to-end — kick ref, bass corrected +9 dB (clamped)", "[automix]") {
+// ─── T-MX6 : regle 1 de bout en bout (mesure -> decision -> application) ───────
+TEST_CASE("T-MX6: rule 1 end-to-end - kick ref, bass corrected +9 dB (clamped)", "[automix]") {
     AutoMixDub mix;
     mix.prepare(kSR);
     SlotRole roles[kMaxSlots] = {};
     roles[0] = SlotRole::Kick;
     roles[1] = SlotRole::Bass;
 
-    // 45 blocs ≈ 0,52 s : dépasse la fenêtre RMS de 400 ms
-    // Kick 0,5 (RMS 0,5), bass 0,05 (RMS 0,05) → erreur = −2 + 20 = +18 → borné +9 dB
+    // 45 blocs ≈ 0,52 s : depasse la fenetre RMS de 400 ms
+    // Kick 0,5 (RMS 0,5), bass 0,05 (RMS 0,05) -> erreur = −2 + 20 = +18 -> borne +9 dB
     for (int b = 0; b < 45; ++b) {
         std::vector<float> kick(static_cast<size_t>(kBlock), 0.5f);
         std::vector<float> bass(static_cast<size_t>(kBlock), 0.05f);
@@ -195,9 +195,9 @@ TEST_CASE("T-MX6: rule 1 end-to-end — kick ref, bass corrected +9 dB (clamped)
     mix.computeTargets(roles);
 
     REQUIRE(mix.targets().gainDb[0] == Catch::Approx(0.f).margin(0.01f));  // kick = ref
-    REQUIRE(mix.targets().gainDb[1] == Catch::Approx(9.f).margin(0.01f));  // bornée +9 dB
+    REQUIRE(mix.targets().gainDb[1] == Catch::Approx(9.f).margin(0.01f));  // bornee +9 dB
 
-    // Rampes : 20 blocs ≈ 230 ms (τ = 30 ms) → convergence > 99 %
+    // Rampes : 20 blocs ≈ 230 ms (τ = 30 ms) -> convergence > 99 %
     // Cible lin ≈ 10^(9/20) ≈ 2,818
     float g = 1.f;
     for (int b = 0; b < 20; ++b) g = mix.advanceGainRamp(1, kBlock);
@@ -205,7 +205,7 @@ TEST_CASE("T-MX6: rule 1 end-to-end — kick ref, bass corrected +9 dB (clamped)
     REQUIRE(g < 2.9f);
 }
 
-// ─── T-MX7 : silence → aucune correction ──────────────────────────────────────
+// ─── T-MX7 : silence -> aucune correction ──────────────────────────────────────
 TEST_CASE("T-MX7: silent mix produces zero correction (gain stays 1)", "[automix]") {
     AutoMixDub mix;
     mix.prepare(kSR);
@@ -225,7 +225,7 @@ TEST_CASE("T-MX7: silent mix produces zero correction (gain stays 1)", "[automix
         REQUIRE(mix.advanceGainRamp(s, kBlock) == Catch::Approx(1.f).margin(0.001f));
 }
 
-// ─── T-MX8 : hystérésis ±3 dB ─────────────────────────────────────────────────
+// ─── T-MX8 : hysteresis +-3 dB ─────────────────────────────────────────────────
 TEST_CASE("T-MX8: hysteresis +-3 dB suppresses small corrections", "[automix]") {
     AutoMixDub mix;
     mix.prepare(kSR);
@@ -233,36 +233,37 @@ TEST_CASE("T-MX8: hysteresis +-3 dB suppresses small corrections", "[automix]") 
     roles[0] = SlotRole::Kick;
     roles[1] = SlotRole::Bass;
 
-    // Nourrir deux fenêtres complètes (≈ 70 blocs) pour chaque niveau
+    // Nourrir deux fenetres completes (≈ 70 blocs) pour chaque niveau
+    // Utilise une sine 100 Hz (pas DC) pour passer le K-weighting HP 100 Hz
     auto feed = [&](float kickAmp, float bassAmp) {
         for (int b = 0; b < 70; ++b) {
-            std::vector<float> kick(static_cast<size_t>(kBlock), kickAmp);
-            std::vector<float> bass(static_cast<size_t>(kBlock), bassAmp);
+            auto kick = makeSine(100, kBlock, kSR, kickAmp);
+            auto bass = makeSine(100, kBlock, kSR, bassAmp);
             mix.updateFeatures(0, kick.data(), kick.data(), kBlock);
             mix.updateFeatures(1, bass.data(), bass.data(), kBlock);
         }
         mix.computeTargets(roles);
     };
 
-    // Niveau 1 : bass 0,05 → erreur +18 → borné +9 dB
+    // Niveau 1 : bass 0,05 -> erreur +18 -> borne +9 dB
     feed(0.5f, 0.05f);
     REQUIRE(mix.targets().gainDb[1] == Catch::Approx(9.f).margin(0.05f));
 
-    // Niveau 2 : bass 0,149 → erreur ≈ +8,5 dB, écart vs +9 = 0,5 < 3 → inchangé
+    // Niveau 2 : bass 0,149 -> erreur ≈ +8,5 dB, ecart vs +9 = 0,5 < 3 -> inchange
     feed(0.5f, 0.149f);
     REQUIRE(mix.targets().gainDb[1] == Catch::Approx(9.f).margin(0.05f));
 
-    // Niveau 3 : bass 0,168 → erreur ≈ +7,5 dB, écart vs +9 = 1,5 < 3 → inchangé
+    // Niveau 3 : bass 0,168 -> erreur ≈ +7,5 dB, ecart vs +9 = 1,5 < 3 -> inchange
     feed(0.5f, 0.168f);
     REQUIRE(mix.targets().gainDb[1] == Catch::Approx(9.f).margin(0.05f));
 
-    // Niveau 4 : bass 0,22 → erreur ≈ +5,1 dB, écart vs +9 = 3,9 > 3 → mise à jour
-    // EMA τ=0.8s : 70 blocs ≈0.81s ne converge qu'à ~63% → valeur lissée ~0.195
-    // (erreur ~6.2 dB, écart 2.8 <3) → pas de mise à jour. On force 200 blocs
-    // pour converger à >90% et déclencher l'hystérésis.
+    // Niveau 4 : bass 0,22 -> erreur ≈ +5,1 dB, ecart vs +9 = 3,9 > 3 -> mise a jour
+    // EMA τ=0.8s : 70 blocs ≈0.81s ne converge qu'a ~63% -> valeur lissee ~0.195
+    // (erreur ~6.2 dB, ecart 2.8 <3) -> pas de mise a jour. On force 200 blocs
+    // pour converger a >90% et declencher l'hysteresis.
     for (int b = 0; b < 200; ++b) {
-        std::vector<float> kick(static_cast<size_t>(kBlock), 0.5f);
-        std::vector<float> bass(static_cast<size_t>(kBlock), 0.22f);
+        auto kick = makeSine(100, kBlock, kSR, 0.5f);
+        auto bass = makeSine(100, kBlock, kSR, 0.22f);
         mix.updateFeatures(0, kick.data(), kick.data(), kBlock);
         mix.updateFeatures(1, bass.data(), bass.data(), kBlock);
     }
@@ -270,7 +271,7 @@ TEST_CASE("T-MX8: hysteresis +-3 dB suppresses small corrections", "[automix]") 
     REQUIRE(mix.targets().gainDb[1] == Catch::Approx(5.1f).margin(0.6f));
 }
 
-// ─── Test de fumée PingPongDelay porté ───────────────────────────────────────
+// ─── Test de fumee PingPongDelay porte ───────────────────────────────────────
 #include "engine/fx/PingPongDelay.h"
 TEST_CASE("PingPongDelay smoke test: prepare, process, no NaN", "[fx]") {
     engine::fx::PingPongDelay delay;
@@ -287,7 +288,7 @@ TEST_CASE("PingPongDelay smoke test: prepare, process, no NaN", "[fx]") {
     }
 }
 
-// ─── Test de fumée MasterLimiter porté ───────────────────────────────────────
+// ─── Test de fumee MasterLimiter porte ───────────────────────────────────────
 #include "engine/fx/MasterLimiter.h"
 TEST_CASE("MasterLimiter smoke test: clips peaks, no NaN", "[fx]") {
     engine::fx::MasterLimiter lim;
@@ -303,5 +304,5 @@ TEST_CASE("MasterLimiter smoke test: clips peaks, no NaN", "[fx]") {
         REQUIRE(std::abs(bufR[i]) < 1.1f);
         REQUIRE(bufL[i] == bufL[i]);
     }
-    REQUIRE(lim.getGainReductionDb() > 0.f);  // GR mesurée
+    REQUIRE(lim.getGainReductionDb() > 0.f);  // GR mesuree
 }

@@ -29,8 +29,8 @@ TEST_CASE("T-TRANSSTATUS-EMPTY: no pending => selectedScene==runtimeScene, pendi
 TEST_CASE("T-TRANSSTATUS-PENDING: boundary > nowSample => beatsRemaining coherent",
           "[transstatus][pending]")
 {
-    // 120 BPM, 44100 Hz → samplesPerBeat = 22050
-    // boundary = 88200, nowSample = 44100 → rem = 44100/22050 = 2.0 beats
+    // 120 BPM, 44100 Hz -> samplesPerBeat = 22050
+    // boundary = 88200, nowSample = 44100 -> rem = 44100/22050 = 2.0 beats
     TransitionStatusSnapshot sn;
     sn.runtimeScene   = 0;
     sn.pendingScene   = 1;
@@ -47,8 +47,8 @@ TEST_CASE("T-TRANSSTATUS-PENDING: boundary > nowSample => beatsRemaining coheren
 TEST_CASE("T-TRANSSTATUS-PENDING: fractional beats at 0.75 position",
           "[transstatus][pending]")
 {
-    // 120 BPM, 44100 Hz → spb = 22050
-    // boundary = 88200 (4 beats), nowSample = 71662.5 ≈ 71663 → rem ≈ 0.75
+    // 120 BPM, 44100 Hz -> spb = 22050
+    // boundary = 88200 (4 beats), nowSample = 71662.5 ≈ 71663 -> rem ≈ 0.75
     TransitionStatusSnapshot sn;
     sn.pendingScene   = 2;
     sn.boundarySample = 88200;
@@ -68,7 +68,7 @@ TEST_CASE("T-TRANSSTATUS-CLAMP: boundary < nowSample => beatsRemaining = 0, neve
     TransitionStatusSnapshot sn;
     sn.bpm            = 120.0;
     sn.sampleRate     = 44100.0;
-    sn.boundarySample = 44100;  // dans le passé
+    sn.boundarySample = 44100;  // dans le passe
     sn.nowSample      = 50000;
     sn.playing        = true;
 
@@ -105,12 +105,12 @@ TEST_CASE("T-TRANSSTATUS-NOALLOC: TransitionStatusSnapshot is trivially construc
           "[transstatus][noalloc]")
 {
     // Le struct ne contient que des scalaires (int, uint8_t, bool, int64_t, double)
-    // → aucune allocation dynamique possible.
+    // -> aucune allocation dynamique possible.
     static_assert(std::is_trivially_destructible_v<TransitionStatusSnapshot>,
                   "TransitionStatusSnapshot must be trivially destructible (no dtor = no alloc)");
     static_assert(sizeof(TransitionStatusSnapshot) > 0);
 
-    // Vérification runtime : construction + appel de la fonction helper sans crash
+    // Verification runtime : construction + appel de la fonction helper sans crash
     TransitionStatusSnapshot sn{};
     sn.bpm = 120.0; sn.sampleRate = 44100.0; sn.boundarySample = 88200; sn.nowSample = 44100;
     [[maybe_unused]] double r = transitionBeatsRemaining(sn);

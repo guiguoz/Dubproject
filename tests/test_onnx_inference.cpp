@@ -75,7 +75,7 @@ TEST_CASE("OnnxInference -- invalid path throws", "[onnx]")
 
 TEST_CASE("OnnxInference -- skipped (ONNX Runtime not enabled)", "[onnx]")
 {
-    SUCCEED("ONNX Runtime not available — test skipped");
+    SUCCEED("ONNX Runtime not available - test skipped");
 }
 
 #endif // SAXFX_HAS_ONNX

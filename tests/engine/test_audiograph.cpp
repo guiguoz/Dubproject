@@ -5,10 +5,10 @@
 
 using namespace engine;
 
-// ─── T-C2 : fumée AudioGraph — prepare + processBlock sans crash ───────────
-// Vérifie que le graphe audio peut être préparé, qu'un slot peut être chargé,
+// ─── T-C2 : fumee AudioGraph - prepare + processBlock sans crash ───────────
+// Verifie que le graphe audio peut etre prepare, qu'un slot peut etre charge,
 // et que plusieurs processBlock tournent sans crash ni NaN.
-TEST_CASE("T-C2: AudioGraph smoke — prepare, load, processBlock, destroy", "[audiograph]") {
+TEST_CASE("T-C2: AudioGraph smoke - prepare, load, processBlock, destroy", "[audiograph]") {
     AudioGraph graph;
     constexpr double sr = 44100.0;
     constexpr int blockSz = 512;
@@ -33,7 +33,7 @@ TEST_CASE("T-C2: AudioGraph smoke — prepare, load, processBlock, destroy", "[a
     ts.playing         = true;
     ts.bpm             = 120.0;
 
-    // Déclencher le slot
+    // Declencher le slot
     EngineEvent trig{};
     trig.time = kNextBlock;
     trig.type = EventType::Trigger;
@@ -53,16 +53,16 @@ TEST_CASE("T-C2: AudioGraph smoke — prepare, load, processBlock, destroy", "[a
         else
             graph.processBlock(ts, nullptr, 0, out.data(), blockSz);
 
-        // Vérifier pas de NaN
+        // Verifier pas de NaN
         for (size_t j = 0; j < out.size(); ++j)
             REQUIRE_FALSE(std::isnan(out[j]));
     }
 }
 
-// ─── T-MX9 : câblage AutoMix au niveau graphe ───────────────────────────────
-// Vérifie que updateFeatures() et advanceGainRamp() sont bien appelés par
+// ─── T-MX9 : cablage AutoMix au niveau graphe ───────────────────────────────
+// Verifie que updateFeatures() et advanceGainRamp() sont bien appeles par
 // processBlock() : sans eux, features.rms resterait 0 et currentGainLinear resterait 1.
-TEST_CASE("T-MX9: AutoMix rule 1 wired in AudioGraph — features accumulate, gain applied",
+TEST_CASE("T-MX9: AutoMix rule 1 wired in AudioGraph - features accumulate, gain applied",
           "[audiograph][automix]") {
     AudioGraph graph;
     constexpr double sr = 44100.0;
@@ -90,7 +90,7 @@ TEST_CASE("T-MX9: AutoMix rule 1 wired in AudioGraph — features accumulate, ga
     ts.playing        = true;
     ts.bpm            = 120.0;
 
-    // Déclencher les deux slots au bloc 0
+    // Declencher les deux slots au bloc 0
     EngineEvent trig0{}, trig1{};
     trig0.time = kNextBlock; trig0.type = EventType::Trigger; trig0.slot = 0;
     trig1.time = kNextBlock; trig1.type = EventType::Trigger; trig1.slot = 1;
@@ -100,7 +100,7 @@ TEST_CASE("T-MX9: AutoMix rule 1 wired in AudioGraph — features accumulate, ga
     const int64_t mixInterval = static_cast<int64_t>(sr * 0.05); // 50 ms
     int64_t nextMixAt = 0;
 
-    // 120 blocs ≈ 1,4 s : fenêtre RMS de 400 ms bien dépassée
+    // 120 blocs ≈ 1,4 s : fenetre RMS de 400 ms bien depassee
     for (int i = 0; i < 120; ++i) {
         ts.blockStart = static_cast<int64_t>(i) * blockSz;
         ts.samplePos  = ts.blockStart + blockSz;
@@ -119,13 +119,13 @@ TEST_CASE("T-MX9: AutoMix rule 1 wired in AudioGraph — features accumulate, ga
     REQUIRE(graph.autoMix().features(0).rms > 0.f);
     REQUIRE(graph.autoMix().features(1).rms > 0.f);
 
-    // L'application tourne : la bass a reçu une correction positive (kick est ref à 0 dB)
+    // L'application tourne : la bass a recu une correction positive (kick est ref a 0 dB)
     REQUIRE(graph.autoMix().currentGainLinear(1) > 1.5f);
-    // Le kick reste proche de 1 (il est sa propre référence)
+    // Le kick reste proche de 1 (il est sa propre reference)
     REQUIRE(graph.autoMix().currentGainLinear(0) == Catch::Approx(1.f).margin(0.1f));
 }
 
-// ─── T-C2b : AudioGraph avec 9 slots chargés ────────────────────────────────
+// ─── T-C2b : AudioGraph avec 9 slots charges ────────────────────────────────
 TEST_CASE("T-C2b: AudioGraph with all 9 slots loaded", "[audiograph]") {
     AudioGraph graph;
     constexpr double sr = 48000.0;

@@ -17,17 +17,17 @@ static int64_t sampleOfStep(const TransportState& ts, int step) noexcept {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// T-LOCK2 : Position dérivée stable sur longue durée
+// T-LOCK2 : Position derivee stable sur longue duree
 // ─────────────────────────────────────────────────────────────────────────────
-// Objectif : Valider que les triggers du kick sont parfaitement réguliers
-// sur 60 secondes à 120 BPM. Si les triggers ont une dérive < 1 sample,
-// la position dérivée du Transport est stable.
+// Objectif : Valider que les triggers du kick sont parfaitement reguliers
+// sur 60 secondes a 120 BPM. Si les triggers ont une derive < 1 sample,
+// la position derivee du Transport est stable.
 //
 // Setup :
 // - Projet 120 BPM
-// - Pattern : tous les 4 steps activés (= kick toutes les mesures)
+// - Pattern : tous les 4 steps actives (= kick toutes les mesures)
 // - 60 secondes de rendu
-// - Mesurer la régularité des espacements de triggers
+// - Mesurer la regularite des espacements de triggers
 //
 TEST_CASE("T-LOCK2: trigger timing stability over 60 seconds", "[locking]") {
     const double sr  = 44100.0;
@@ -41,7 +41,7 @@ TEST_CASE("T-LOCK2: trigger timing stability over 60 seconds", "[locking]") {
     ts.samplePos      = 0;
     ts.playing        = true;
     
-    // Setup séquenceur : pattern avec triggers tous les 4 steps
+    // Setup sequenceur : pattern avec triggers tous les 4 steps
     Sequencer seq;
     {
         TrackPattern* pat = seq.patterns().writeBuffer(0);
@@ -52,7 +52,7 @@ TEST_CASE("T-LOCK2: trigger timing stability over 60 seconds", "[locking]") {
         seq.patterns().flip();
     }
     
-    // === Générer les événements sur 60 secondes ===
+    // === Generer les evenements sur 60 secondes ===
     const int64_t totalSamples = static_cast<int64_t>(60.0 * sr);  // 2,646,000 samples
     const int32_t blockSize = 512;
     std::vector<int64_t> triggerTimes;
@@ -80,14 +80,14 @@ TEST_CASE("T-LOCK2: trigger timing stability over 60 seconds", "[locking]") {
         blockStart += numSamples;
     }
     
-    // === Analyse : vérifier la régularité ===
-    // Les triggers doivent être espacés régulièrement : tous les 4 steps = 22050 samples
+    // === Analyse : verifier la regularite ===
+    // Les triggers doivent etre espaces regulierement : tous les 4 steps = 22050 samples
     const int64_t expectedGap = static_cast<int64_t>(ts.samplesPerBeat + 0.5);
     
-    // Au moins 50 triggers en 60 sec (à 120 BPM : 1 trigger/beat = 60 triggers)
+    // Au moins 50 triggers en 60 sec (a 120 BPM : 1 trigger/beat = 60 triggers)
     REQUIRE(triggerTimes.size() > 50);
     
-    // Mesurer l'espacement entre chaque trigger consécutif
+    // Mesurer l'espacement entre chaque trigger consecutif
     std::vector<double> gaps;
     std::vector<double> drifts;
     double maxDrift = 0.0;
@@ -107,10 +107,10 @@ TEST_CASE("T-LOCK2: trigger timing stability over 60 seconds", "[locking]") {
     double minGap = *std::min_element(gaps.begin(), gaps.end());
     double maxGap = *std::max_element(gaps.begin(), gaps.end());
     
-    // === Critères de validation ===
-    // La position dérivée doit être très stable
-    REQUIRE(avgDrift < 0.1);   // Dérive moyenne < 0.1 sample
-    REQUIRE(maxDrift < 1.0);   // Dérive max < 1 sample
+    // === Criteres de validation ===
+    // La position derivee doit etre tres stable
+    REQUIRE(avgDrift < 0.1);   // Derive moyenne < 0.1 sample
+    REQUIRE(maxDrift < 1.0);   // Derive max < 1 sample
     REQUIRE(minGap >= expectedGap - 1.0);  // Aucun gap trop court
     REQUIRE(maxGap <= expectedGap + 1.0);  // Aucun gap trop long
     

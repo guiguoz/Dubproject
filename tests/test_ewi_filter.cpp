@@ -6,7 +6,7 @@ using midi::ewiDeviceMatches;
 using midi::normalizeBreathCc;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ewiDeviceMatches — device name routing logic
+// ewiDeviceMatches - device name routing logic
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_CASE("ewiDeviceMatches -- exact match", "[ewi]")
@@ -39,7 +39,7 @@ TEST_CASE("ewiDeviceMatches -- empty filter matches nothing", "[ewi]")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// normalizeBreathCc — CC2 breath [0..127] → [0..1]
+// normalizeBreathCc - CC2 breath [0..127] -> [0..1]
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_CASE("normalizeBreathCc -- zero is 0.0f", "[ewi]")

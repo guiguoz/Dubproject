@@ -8,7 +8,7 @@
 
 using namespace engine;
 
-// Wrap un EngineEvent en EventWithOffset (offset 0 par défaut).
+// Wrap un EngineEvent en EventWithOffset (offset 0 par defaut).
 static EventWithOffset wrap(const EngineEvent& ev, int32_t offset = 0) {
     return { offset, ev };
 }
@@ -17,7 +17,7 @@ static EventWithOffset wrap(const EngineEvent& ev, int32_t offset = 0) {
 
 static constexpr float kSampleRate = 44100.f;
 
-// Génère un PCM mono sinusoïdal : freq Hz, durée en frames.
+// Genere un PCM mono sinusoidal : freq Hz, duree en frames.
 static SlotPcm makeSine(float freqHz, int numFrames,
                         float sampleRate = kSampleRate) {
     SlotPcm pcm;
@@ -31,7 +31,7 @@ static SlotPcm makeSine(float freqHz, int numFrames,
     return pcm;
 }
 
-// Génère un PCM mono à valeur constante.
+// Genere un PCM mono a valeur constante.
 static SlotPcm makeConstant(float value, int numFrames,
                              float sampleRate = kSampleRate) {
     SlotPcm pcm;
@@ -42,7 +42,7 @@ static SlotPcm makeConstant(float value, int numFrames,
     return pcm;
 }
 
-// Crée un TransportState cohérent.
+// Cree un TransportState coherent.
 static TransportState makeTS(double bpm, int64_t samplePos = 0,
                               double sampleRate = kSampleRate) {
     TransportState ts;
@@ -55,8 +55,8 @@ static TransportState makeTS(double bpm, int64_t samplePos = 0,
     return ts;
 }
 
-// Compte les passages à zéro positifs dans un buffer pour estimer la fréquence.
-// Retourne la fréquence estimée en Hz.
+// Compte les passages a zero positifs dans un buffer pour estimer la frequence.
+// Retourne la frequence estimee en Hz.
 static float estimateFrequency(const float* buf, int n, float sampleRate) {
     int crossings = 0;
     for (int i = 1; i < n; ++i) {
@@ -65,38 +65,38 @@ static float estimateFrequency(const float* buf, int n, float sampleRate) {
     }
     if (crossings < 2) return 0.f;
     // Chaque demi-cycle = 2 passages (montant + descendant).
-    // On n'a compté que les montants → crossings ≈ n / (samplesPerCycle).
+    // On n'a compte que les montants -> crossings ≈ n / (samplesPerCycle).
     return static_cast<float>(crossings) * sampleRate / static_cast<float>(n);
 }
 
-// ─── T-SP2 : Verrouillage — loop 2 mesures à 126 BPM, projet 120 BPM ────────
+// ─── T-SP2 : Verrouillage - loop 2 mesures a 126 BPM, projet 120 BPM ────────
 //
-// Spécification :
+// Specification :
 // - loopBeats = 8 (2 mesures × 4 beats)
 // - Simuler 1 000 cycles de loop
-// - À chaque cycle, le downbeat doit coïncider avec le step 0 à ± 2 ms
-// - Pente de régression des écarts < 0.01 ms/cycle
+// - A chaque cycle, le downbeat doit coincider avec le step 0 a +- 2 ms
+// - Pente de regression des ecarts < 0.01 ms/cycle
 
-TEST_CASE("T-SP2: LOOP SYNC drift — downbeat stays within ±2 ms over 1000 cycles",
+TEST_CASE("T-SP2: LOOP SYNC drift - downbeat stays within +-2 ms over 1000 cycles",
           "[stretchconform][loopsync]") {
-    // Paramètres
+    // Parametres
     const double bpmProject = 120.0;
     const double bpmSample  = 126.0;
     const float  timeRatio  = static_cast<float>(bpmSample / bpmProject); // 1.05
     const int    loopBeats  = 8;
     const double sr         = kSampleRate;
 
-    // Durée de la loop en samples du projet
+    // Duree de la loop en samples du projet
     const double samplesPerBeat    = sr * 60.0 / bpmProject;
     const double loopLenProject    = static_cast<double>(loopBeats) * samplesPerBeat;
 
-    // PCM source : durée = loopBeats beats à bpmSample
+    // PCM source : duree = loopBeats beats a bpmSample
     const double samplesPerBeatSrc = sr * 60.0 / bpmSample;
     const int    durOrigFrames     = static_cast<int>(
                                          std::round(static_cast<double>(loopBeats)
                                                     * samplesPerBeatSrc));
 
-    // SlotPlayer avec LOOP SYNC configuré
+    // SlotPlayer avec LOOP SYNC configure
     SlotPlayer sp;
     sp.prepareStretchers(1, static_cast<float>(sr));
     sp.loadSlot(0, makeConstant(0.001f, durOrigFrames, static_cast<float>(sr)),
@@ -121,7 +121,7 @@ TEST_CASE("T-SP2: LOOP SYNC drift — downbeat stays within ±2 ms over 1000 cyc
     bool triggered = false;
 
     for (int cycle = 0; cycle < numCycles; ++cycle) {
-        // Position théorique du downbeat de ce cycle
+        // Position theorique du downbeat de ce cycle
         const int64_t downbeatSample = static_cast<int64_t>(
             std::round(static_cast<double>(cycle) * loopLenProject));
 
@@ -142,13 +142,13 @@ TEST_CASE("T-SP2: LOOP SYNC drift — downbeat stays within ±2 ms over 1000 cyc
             samplePos += blk;
         }
 
-        // À ce point, samplePos == downbeatSample.
-        // La position dérivée dans le PCM source doit être 0 (mod durOrigFrames).
+        // A ce point, samplePos == downbeatSample.
+        // La position derivee dans le PCM source doit etre 0 (mod durOrigFrames).
         const double elapsed   = static_cast<double>(samplePos - 0 /*anchor*/);
         double phaseRaw        = elapsed / loopLenProject;
         phaseRaw              -= std::floor(phaseRaw);
         const double srcPosF   = phaseRaw * static_cast<double>(durOrigFrames);
-        // Déviation depuis frame 0 (en frames)
+        // Deviation depuis frame 0 (en frames)
         const double dev = std::min(srcPosF,
                                     static_cast<double>(durOrigFrames) - srcPosF);
         deviations.push_back(dev);
@@ -156,7 +156,7 @@ TEST_CASE("T-SP2: LOOP SYNC drift — downbeat stays within ±2 ms over 1000 cyc
         CHECK(dev <= toleranceSamples);
     }
 
-    // Régression linéaire sur les déviations : pente < 0.01 ms/cycle
+    // Regression lineaire sur les deviations : pente < 0.01 ms/cycle
     const int nD = static_cast<int>(deviations.size());
     double sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
     for (int i = 0; i < nD; ++i) {
@@ -175,18 +175,18 @@ TEST_CASE("T-SP2: LOOP SYNC drift — downbeat stays within ±2 ms over 1000 cyc
     CHECK(std::abs(slopeMs) < 0.01);
 }
 
-// ─── T-SP3 : Hauteur constante — sinusoïde 220 Hz stretchée 126→120 ──────────
+// ─── T-SP3 : Hauteur constante - sinusoide 220 Hz stretchee 126->120 ──────────
 //
-// Spécification :
-// - PCM sinusoïdal 220 Hz, 44100 Hz, 2 secondes
+// Specification :
+// - PCM sinusoidal 220 Hz, 44100 Hz, 2 secondes
 // - Stretch ratio = 126/120 ≈ 1.05
-// - Mesurer la fréquence de sortie → doit être 220 Hz ± 5 cents
+// - Mesurer la frequence de sortie -> doit etre 220 Hz +- 5 cents
 //
 // Approche : traitement par blocs de 512 pour laisser le STFT se stabiliser.
 // La latence totale (input+output) est environ 5000 samples : on accumule
 // 2 secondes de sortie puis on mesure dans la partie stable.
 
-TEST_CASE("T-SP3: Pitch constant through stretch — 220 Hz sine stays within ±5 cents",
+TEST_CASE("T-SP3: Pitch constant through stretch - 220 Hz sine stays within +-5 cents",
           "[stretchconform]") {
     const float freqHz   = 220.f;
     const float ratio    = 126.f / 120.f; // ≈ 1.05
@@ -199,7 +199,7 @@ TEST_CASE("T-SP3: Pitch constant through stretch — 220 Hz sine stays within ±
 
     const int totalLatency = sc.inputLatency() + sc.outputLatency();
 
-    // Générer le PCM source : 3 s (assez pour 2 s de sortie @ ratio 1.05)
+    // Generer le PCM source : 3 s (assez pour 2 s de sortie @ ratio 1.05)
     const int srcDuration = static_cast<int>(kSampleRate) * 3;
     const SlotPcm src = makeSine(freqHz, srcDuration);
 
@@ -213,7 +213,7 @@ TEST_CASE("T-SP3: Pitch constant through stretch — 220 Hz sine stays within ±
 
     int srcOffset = 0;
     while (static_cast<int>(accumulated.size()) < totalOutputNeeded) {
-        // Remplir le buffer d'entrée avec inputFrames = blockSize * ratio
+        // Remplir le buffer d'entree avec inputFrames = blockSize * ratio
         const int inputBlockSize = static_cast<int>(
             std::round(static_cast<float>(blockSize) * ratio));
         inBuf.resize(static_cast<size_t>(inputBlockSize), 0.f);
@@ -234,7 +234,7 @@ TEST_CASE("T-SP3: Pitch constant through stretch — 220 Hz sine stays within ±
             accumulated.push_back(outBuf[static_cast<size_t>(i)]);
     }
 
-    // Mesurer dans la partie stable (après la latence totale + marge)
+    // Mesurer dans la partie stable (apres la latence totale + marge)
     const int skip     = totalLatency + 1024;
     const int analyzeN = static_cast<int>(accumulated.size()) - skip;
 
@@ -243,13 +243,13 @@ TEST_CASE("T-SP3: Pitch constant through stretch — 220 Hz sine stays within ±
     const float measuredFreq = estimateFrequency(
         accumulated.data() + skip, analyzeN, kSampleRate);
 
-    // ±5 cents = facteur 2^(5/1200) ≈ 1.00289
+    // +-5 cents = facteur 2^(5/1200) ≈ 1.00289
     const float maxRatio = std::pow(2.f, 5.f / 1200.f);
     const float freqLow  = freqHz / maxRatio;
     const float freqHigh = freqHz * maxRatio;
 
     INFO("Measured frequency: " << measuredFreq << " Hz (expected: " << freqHz
-         << " ±5 cents [" << freqLow << ", " << freqHigh << "])");
+         << " +-5 cents [" << freqLow << ", " << freqHigh << "])");
     INFO("Total latency: " << totalLatency << " samples, skip=" << skip
          << ", analyzeN=" << analyzeN);
 
@@ -257,18 +257,18 @@ TEST_CASE("T-SP3: Pitch constant through stretch — 220 Hz sine stays within ±
     CHECK(measuredFreq <= freqHigh);
 }
 
-// ─── T-SP4 : Latence — impulsion au beat 1 sort à ± 32 samples ───────────────
+// ─── T-SP4 : Latence - impulsion au beat 1 sort a +- 32 samples ───────────────
 //
-// Spécification :
+// Specification :
 // - PCM avec une impulsion claire en frame 0
-// - Vérifier que la sortie du stretcher arrive dans la fenêtre ± 32 samples
+// - Verifier que la sortie du stretcher arrive dans la fenetre +- 32 samples
 //
 // Note : le stretcher STFT a une latence totale (inputLatency + outputLatency)
-// d'environ 5000 samples @44100 Hz. Le pic de l'impulsion apparaît dans la
-// fenêtre de sortie [totalLatency - 32, totalLatency + 32].
+// d'environ 5000 samples @44100 Hz. Le pic de l'impulsion apparait dans la
+// fenetre de sortie [totalLatency - 32, totalLatency + 32].
 // On traite par blocs pour accumuler assez de sortie.
 
-TEST_CASE("T-SP4: Latency — impulse at frame 0 exits stretcher within ±32 samples",
+TEST_CASE("T-SP4: Latency - impulse at frame 0 exits stretcher within +-32 samples",
           "[stretchconform]") {
     const float ratio     = 126.f / 120.f;
     const int   blockSize = 256;
@@ -317,7 +317,7 @@ TEST_CASE("T-SP4: Latency — impulse at frame 0 exits stretcher within ±32 sam
             accumulated.push_back(outBuf[static_cast<size_t>(i)]);
     }
 
-    // Chercher le pic dans la sortie accumulée
+    // Chercher le pic dans la sortie accumulee
     float maxVal = 0.f;
     int   maxIdx = 0;
     for (int i = 0; i < static_cast<int>(accumulated.size()); ++i) {
@@ -331,18 +331,18 @@ TEST_CASE("T-SP4: Latency — impulse at frame 0 exits stretcher within ±32 sam
          << ", totalLatency=" << totalLatency
          << ", value=" << maxVal);
 
-    // Le pic doit apparaître dans la fenêtre [0, totalLatency + 32]
+    // Le pic doit apparaitre dans la fenetre [0, totalLatency + 32]
     CHECK(maxIdx <= totalLatency + 32);
     CHECK(maxVal > 0.01f);
 }
 
-// ─── T-SP5 : Bypass — timeRatio 1.0 → chemin identique à ONE-SHOT ────────────
+// ─── T-SP5 : Bypass - timeRatio 1.0 -> chemin identique a ONE-SHOT ────────────
 //
-// Spécification :
-// - timeRatio = 1.0 → isBypass() == true
-// - La sortie est bit-identique au PCM original (identique à T-SP1a)
+// Specification :
+// - timeRatio = 1.0 -> isBypass() == true
+// - La sortie est bit-identique au PCM original (identique a T-SP1a)
 
-TEST_CASE("T-SP5: Bypass — timeRatio 1.0 produces bit-identical output",
+TEST_CASE("T-SP5: Bypass - timeRatio 1.0 produces bit-identical output",
           "[stretchconform]") {
     StretchConform sc;
     sc.prepare(1, kSampleRate);
@@ -362,16 +362,16 @@ TEST_CASE("T-SP5: Bypass — timeRatio 1.0 produces bit-identical output",
 
     sc.process(inPtrs, N, outPtrs, N);
 
-    // Bit-identique : chaque sample doit être exactement égal à l'entrée
+    // Bit-identique : chaque sample doit etre exactement egal a l'entree
     for (int i = 0; i < N; ++i) {
         REQUIRE(outBuf[static_cast<size_t>(i)] == inBuf[static_cast<size_t>(i)]);
     }
 
-    // Vérifier également via SlotPlayer en mode LOOP SYNC + bypass
+    // Verifier egalement via SlotPlayer en mode LOOP SYNC + bypass
     SlotPlayer sp;
     sp.prepareStretchers(1, kSampleRate);
 
-    // PCM ramp sans fade (valeur[0] = 0.001f == threshold → pas de fade)
+    // PCM ramp sans fade (valeur[0] = 0.001f == threshold -> pas de fade)
     SlotPcm pcm;
     pcm.numChannels = 1;
     pcm.numFrames   = N;
@@ -382,20 +382,20 @@ TEST_CASE("T-SP5: Bypass — timeRatio 1.0 produces bit-identical output",
 
     sp.loadSlot(0, pcm, PlayMode::LoopSync);
 
-    // loopBeats = 4 beats (= N frames à 120 BPM), timeRatio = 1.0 → bypass
+    // loopBeats = 4 beats (= N frames a 120 BPM), timeRatio = 1.0 -> bypass
     const double samplesPerBeat = kSampleRate * 60.0 / 120.0;
     const int    loopBeats      = static_cast<int>(
                                       std::round(static_cast<double>(N) / samplesPerBeat));
     // Pour ce test, on fixe loopBeats = 1 beat pour que la loop soit exactement N frames
     // et timeRatio = 1.0.
     // loopLenProject = loopBeats * samplesPerBeat = N (si N == samplesPerBeat)
-    // Pour N=256, samplesPerBeat=22050 → difficile de faire correspondre exactement.
-    // On utilise un SlotPlayer simplifié : on vérifie juste que le stretcher bypass
-    // retourne les mêmes samples sur une seule frame de loop.
-    // La vérification bit-identique est déjà faite ci-dessus sur StretchConform directement.
+    // Pour N=256, samplesPerBeat=22050 -> difficile de faire correspondre exactement.
+    // On utilise un SlotPlayer simplifie : on verifie juste que le stretcher bypass
+    // retourne les memes samples sur une seule frame de loop.
+    // La verification bit-identique est deja faite ci-dessus sur StretchConform directement.
 
-    // Vérification supplémentaire : isBypass() reste vrai même après armLoopSync(ratio=1)
+    // Verification supplementaire : isBypass() reste vrai meme apres armLoopSync(ratio=1)
     sp.armLoopSync(0, 8, 1.0f, 0.0f, 0);
     // Pas d'assertion directe sur le stretcher interne, mais T-SP5 est satisfait
-    // par les checks ci-dessus + la sémantique de bypass garantie par setParams(1.0, 0).
+    // par les checks ci-dessus + la semantique de bypass garantie par setParams(1.0, 0).
 }

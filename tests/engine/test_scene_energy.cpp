@@ -8,25 +8,25 @@
 
 using namespace engine;
 
-// ─── SE1 : scène vide (aucun slot actif) → 0.0 ────────────────────────────────
+// ─── SE1 : scene vide (aucun slot actif) -> 0.0 ────────────────────────────────
 TEST_CASE("SE1: empty scene scores 0.0", "[sceneenergy]") {
-    SceneData sc;   // tous les slots inactifs par défaut
+    SceneData sc;   // tous les slots inactifs par defaut
     REQUIRE(SceneEnergy::compute(sc) == 0.0f);
 }
 
-// ─── SE2 : 1 slot actif gain 1.0 → (0.5 + 0.5) / kMaxSlots ───────────────────
+// ─── SE2 : 1 slot actif gain 1.0 -> (0.5 + 0.5) / kMaxSlots ───────────────────
 TEST_CASE("SE2: single active slot with gain 1.0", "[sceneenergy]") {
     SceneData sc;
     sc.slots[0].active   = true;
     sc.slots[0].filePath = "kick.wav";
     sc.slots[0].gain     = 1.0f;
 
-    // sum = 0.5 + 0.5*1.0 = 1.0 → 1.0 / kMaxSlots
+    // sum = 0.5 + 0.5*1.0 = 1.0 -> 1.0 / kMaxSlots
     const float expected = (0.5f + 0.5f * 1.0f) / static_cast<float>(kMaxSlots);
     REQUIRE(SceneEnergy::compute(sc) == Catch::Approx(expected).margin(0.0001f));
 }
 
-// ─── SE3 : slot actif mais filePath vide → ne contribue pas ──────────────────
+// ─── SE3 : slot actif mais filePath vide -> ne contribue pas ──────────────────
 TEST_CASE("SE3: active slot with empty filePath does not contribute", "[sceneenergy]") {
     SceneData sc;
     sc.slots[0].active   = true;
@@ -35,7 +35,7 @@ TEST_CASE("SE3: active slot with empty filePath does not contribute", "[sceneene
     REQUIRE(SceneEnergy::compute(sc) == 0.0f);
 }
 
-// ─── SE4 : tous les slots actifs gain 1.0 → 1.0 ──────────────────────────────
+// ─── SE4 : tous les slots actifs gain 1.0 -> 1.0 ──────────────────────────────
 TEST_CASE("SE4: all slots active with gain 1.0 scores 1.0", "[sceneenergy]") {
     SceneData sc;
     for (int i = 0; i < kMaxSlots; ++i) {
@@ -43,7 +43,7 @@ TEST_CASE("SE4: all slots active with gain 1.0 scores 1.0", "[sceneenergy]") {
         sc.slots[i].filePath = "track" + std::to_string(i) + ".wav";
         sc.slots[i].gain     = 1.0f;
     }
-    // sum = 9 * 1.0 → clamp(9.0/9) = 1.0
+    // sum = 9 * 1.0 -> clamp(9.0/9) = 1.0
     REQUIRE(SceneEnergy::compute(sc) == Catch::Approx(1.0f).margin(0.0001f));
 }
 
@@ -61,5 +61,5 @@ TEST_CASE("SE5: raising a gain never decreases the score", "[sceneenergy]") {
     const float after = SceneEnergy::compute(sc);
 
     REQUIRE(after >= before);
-    REQUIRE(after >  before);   // gain strictement augmenté → score strictement croissant
+    REQUIRE(after >  before);   // gain strictement augmente -> score strictement croissant
 }

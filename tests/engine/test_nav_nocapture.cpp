@@ -1,13 +1,13 @@
-// test_nav_nocapture.cpp — T-NAVNOCAP-1/2/3
+// test_nav_nocapture.cpp - T-NAVNOCAP-1/2/3
 //
 // Invariant : la navigation ne doit pas modifier SceneDefinition.steps.
-// SceneDefinition (SceneData.steps) est la source de vérité exclusive des patterns ;
-// buildDirectPlan, TransitionPolicy::apply et les opérations de navigation
+// SceneDefinition (SceneData.steps) est la source de verite exclusive des patterns ;
+// buildDirectPlan, TransitionPolicy::apply et les operations de navigation
 // engine sont READ-ONLY sur les SceneData.
 //
-// Avant le fix : captureCurrentScene() depuis navigateScene() pouvait écraser
+// Avant le fix : captureCurrentScene() depuis navigateScene() pouvait ecraser
 // sceneStore_[A].filePaths avec des valeurs stales du panel UI.
-// Après le fix : captureCurrentScene() n'est plus appelé depuis navigateScene().
+// Apres le fix : captureCurrentScene() n'est plus appele depuis navigateScene().
 
 #include <catch2/catch_test_macros.hpp>
 #include "engine/SceneTransitionPlan.h"
@@ -17,7 +17,7 @@ using namespace engine;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-// FNV-1a sur le tableau steps complet — évite les annulations XOR des patterns réguliers.
+// FNV-1a sur le tableau steps complet - evite les annulations XOR des patterns reguliers.
 static uint32_t stepCRC(const SceneData& sc) noexcept {
     uint32_t h = 2166136261u;
     for (int t = 0; t < kMaxSlots; ++t) {
@@ -30,7 +30,7 @@ static uint32_t stepCRC(const SceneData& sc) noexcept {
     return h;
 }
 
-// Scène avec steps non-vides : un pas sur 4 actif, slots actifs.
+// Scene avec steps non-vides : un pas sur 4 actif, slots actifs.
 static SceneData makeActiveScene(const char* tag, int numActiveSlots = 4) {
     SceneData sc;
     sc.used = true;
@@ -44,23 +44,23 @@ static SceneData makeActiveScene(const char* tag, int numActiveSlots = 4) {
         for (int s = 0; s < 32; ++s)
             sc.steps[static_cast<std::size_t>(t)][static_cast<std::size_t>(s)] = (s % 4 == 0);
     }
-    // Vérification interne : au moins un step doit être vrai
+    // Verification interne : au moins un step doit etre vrai
     bool hasAny = false;
     for (int t = 0; t < numActiveSlots && !hasAny; ++t)
         for (int s = 0; s < 32 && !hasAny; ++s)
             hasAny = sc.steps[static_cast<std::size_t>(t)][static_cast<std::size_t>(s)];
-    (void)hasAny;  // non utilisé en Release
+    (void)hasAny;  // non utilise en Release
     return sc;
 }
 
 // ── T-NAVNOCAP-1 ──────────────────────────────────────────────────────────────
-TEST_CASE("T-NAVNOCAP-1: steps de A inchangés après buildDirectPlan(A->B) [nav stopped]",
+TEST_CASE("T-NAVNOCAP-1: steps de A inchanges apres buildDirectPlan(A->B) [nav stopped]",
           "[nav][nocapture]")
 {
     SceneData a = makeActiveScene("A", 4);
     SceneData b = makeActiveScene("B", 6);
 
-    // Vérification directe : step 0 de track 0 doit être vrai
+    // Verification directe : step 0 de track 0 doit etre vrai
     REQUIRE(a.steps[0][0] == true);
     REQUIRE(a.steps[0][1] == false);
 
@@ -94,7 +94,7 @@ TEST_CASE("T-NAVNOCAP-1: steps de A inchangés après buildDirectPlan(A->B) [nav
 }
 
 // ── T-NAVNOCAP-2 ──────────────────────────────────────────────────────────────
-TEST_CASE("T-NAVNOCAP-2: 50x A<->B stopped — stepCRC(A) et stepCRC(B) constants",
+TEST_CASE("T-NAVNOCAP-2: 50x A<->B stopped - stepCRC(A) et stepCRC(B) constants",
           "[nav][nocapture][stress]")
 {
     SceneData a = makeActiveScene("A", 4);
@@ -107,7 +107,7 @@ TEST_CASE("T-NAVNOCAP-2: 50x A<->B stopped — stepCRC(A) et stepCRC(B) constant
     const uint32_t crcB = stepCRC(b);
     REQUIRE(crcA != 0);
     REQUIRE(crcB != 0);
-    REQUIRE(crcA != crcB); // scènes distinctes : nombre de slots actifs différent → patterns différents
+    REQUIRE(crcA != crcB); // scenes distinctes : nombre de slots actifs different -> patterns differents
 
     for (int iter = 0; iter < 50; ++iter) {
         const int64_t T1 = 10000 + iter * 200000LL;
@@ -129,7 +129,7 @@ TEST_CASE("T-NAVNOCAP-2: 50x A<->B stopped — stepCRC(A) et stepCRC(B) constant
 }
 
 // ── T-NAVNOCAP-3 ──────────────────────────────────────────────────────────────
-TEST_CASE("T-NAVNOCAP-3: nav playing A->B->A avec policy V2 — SceneDefinition.steps inchangée",
+TEST_CASE("T-NAVNOCAP-3: nav playing A->B->A avec policy V2 - SceneDefinition.steps inchangee",
           "[nav][nocapture][playing]")
 {
     TransitionPolicy::setPolicyMode(PolicyMode::V2);
@@ -148,7 +148,7 @@ TEST_CASE("T-NAVNOCAP-3: nav playing A->B->A avec policy V2 — SceneDefinition.
     const uint32_t crcB = stepCRC(b);
     REQUIRE(crcA != 0);
 
-    // A→B (playing, DIRECT avec plan + policy V2)
+    // A->B (playing, DIRECT avec plan + policy V2)
     SceneTransitionPlan pAB;
     buildDirectPlan(a, b, 0, 1, 100000, 44100.0, pAB);
     PolicyContext ctxAB{44100.0, 120.0, 4, 4, 100000};
@@ -157,7 +157,7 @@ TEST_CASE("T-NAVNOCAP-3: nav playing A->B->A avec policy V2 — SceneDefinition.
     REQUIRE(stepCRC(a) == crcA);
     REQUIRE(stepCRC(b) == crcB);
 
-    // B→A (retour)
+    // B->A (retour)
     SceneTransitionPlan pBA;
     buildDirectPlan(b, a, 1, 0, 200000, 44100.0, pBA);
     PolicyContext ctxBA{44100.0, 120.0, 4, 4, 200000};
@@ -168,37 +168,37 @@ TEST_CASE("T-NAVNOCAP-3: nav playing A->B->A avec policy V2 — SceneDefinition.
 }
 
 // ── T-NAVNOCAP-4 ──────────────────────────────────────────────────────────────
-TEST_CASE("T-NAVNOCAP-4: isUsedDerived() — steps ou filePath → true, vide → false",
+TEST_CASE("T-NAVNOCAP-4: isUsedDerived() - steps ou filePath -> true, vide -> false",
           "[nav][nocapture][used]")
 {
-    // Scène vide : aucun step, aucun filePath, used=false
+    // Scene vide : aucun step, aucun filePath, used=false
     SceneData empty;
     empty.used = false;
     REQUIRE(empty.isUsedDerived() == false);
 
-    // Scène avec steps mais used=false stocké (cas qui causait le bug)
+    // Scene avec steps mais used=false stocke (cas qui causait le bug)
     SceneData withSteps = makeActiveScene("A", 4);
     withSteps.used = false;
     REQUIRE(withSteps.isUsedDerived() == true);
 
-    // Scène avec filePath uniquement, sans steps, used=false
+    // Scene avec filePath uniquement, sans steps, used=false
     SceneData withPath;
     withPath.used = false;
     withPath.slots[0].filePath = "drum.wav";
     REQUIRE(withPath.isUsedDerived() == true);
 
-    // Scène avec used=true mais contenu vide → dérivé = false
+    // Scene avec used=true mais contenu vide -> derive = false
     SceneData staleUsed;
     staleUsed.used = true;
     REQUIRE(staleUsed.isUsedDerived() == false);
 }
 
 // ── T-NAVNOCAP-5 ──────────────────────────────────────────────────────────────
-TEST_CASE("T-NAVNOCAP-5: stepCRC non nul pour scène active, indépendamment de usedStored",
+TEST_CASE("T-NAVNOCAP-5: stepCRC non nul pour scene active, independamment de usedStored",
           "[nav][nocapture][used]")
 {
     SceneData sc = makeActiveScene("A", 4);
-    sc.used = false;  // used non positionné (scène non capturée, cas du bug)
+    sc.used = false;  // used non positionne (scene non capturee, cas du bug)
 
     REQUIRE(sc.isUsedDerived() == true);
     REQUIRE(sc.steps[0][0] == true);
@@ -206,7 +206,7 @@ TEST_CASE("T-NAVNOCAP-5: stepCRC non nul pour scène active, indépendamment de 
     const uint32_t crc0 = stepCRC(sc);
     REQUIRE(crc0 != 0u);
 
-    // buildDirectPlan + apply ne modifient pas les steps même si used=false
+    // buildDirectPlan + apply ne modifient pas les steps meme si used=false
     SceneData b = makeActiveScene("B", 6);
     SceneTransitionPlan plan;
     buildDirectPlan(sc, b, 0, 1, 50000, 44100.0, plan);

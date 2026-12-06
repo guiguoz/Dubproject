@@ -61,22 +61,22 @@ TEST_CASE("Policy: BREAKDOWN 6->2 distributes LEAVE", "[policy][breakdown]") {
     PolicyContext ctx{44100.0,120.0,4,4,20000};
     REQUIRE(TransitionPolicy::choose(plan)==PolicyType::Breakdown);
     TransitionPolicy::apply(plan, ctx);
-    // Option A (clamp) : tous les LEAVE sont clamped à la frontière — le cycle sortant
-    // est intangible (aucun pré-fade). Les GainRamp restent à T = 20000.
+    // Option A (clamp) : tous les LEAVE sont clamped a la frontiere - le cycle sortant
+    // est intangible (aucun pre-fade). Les GainRamp restent a T = 20000.
     int64_t minAt = INT64_MAX, maxAt = INT64_MIN;
     for(int i=0;i<plan.numEvents;++i) if(plan.events[i].type==PlanEventType::GainRamp && plan.slots[plan.events[i].slot].action==SlotPlanAction::Leave){
         minAt = std::min(minAt, plan.events[i].atSample);
         maxAt = std::max(maxAt, plan.events[i].atSample);
     }
-    REQUIRE(minAt==20000);   // clamped : pas d'événement avant la frontière
+    REQUIRE(minAt==20000);   // clamped : pas d'evenement avant la frontiere
     REQUIRE(maxAt==20000);
 }
 
-TEST_CASE("Policy: aucun événement de transition ne précède la frontière (D2 clamp)",
+TEST_CASE("Policy: aucun evenement de transition ne precede la frontiere (D2 clamp)",
           "[policy][breakdown][clamp]")
 {
-    // Régression D2 : avant Option A, Breakdown plaçait les LEAVE à T-1mesure.
-    // Résultat : la scène sortante était atténuée une mesure avant sa fin.
+    // Regression D2 : avant Option A, Breakdown placait les LEAVE a T-1mesure.
+    // Resultat : la scene sortante etait attenuee une mesure avant sa fin.
     SceneData from=makeSceneWithSlots(8,{"a.wav","b.wav","c.wav","d.wav","e.wav","f.wav","g.wav","h.wav"});
     SceneData to=makeSceneWithSlots(2,{"a.wav","b.wav"});
     const int64_t boundary = 1000000;
@@ -84,7 +84,7 @@ TEST_CASE("Policy: aucun événement de transition ne précède la frontière (D
     PolicyContext ctx{44100.0,120.0,4,4,boundary};
     REQUIRE(TransitionPolicy::choose(plan)==PolicyType::Breakdown);
     TransitionPolicy::apply(plan, ctx);
-    // Tous les événements (quelle que soit leur nature) doivent être >= boundary.
+    // Tous les evenements (quelle que soit leur nature) doivent etre >= boundary.
     // Avant le correctif : minAt = 911800 (= 1000000 - 88200, soit T-1mesure).
     for(int i=0;i<plan.numEvents;++i)
         REQUIRE(plan.events[i].atSample >= boundary);
@@ -115,7 +115,7 @@ TEST_CASE("BREAKDOWN invariant: ReleaseAt == LeaveAt + fadeSamples per LEAVE", "
         from.slots[0]=SlotConfig{}; from.slots[0].filePath="a.wav"; from.slots[0].active=true;
         to.slots[0]=SlotConfig{}; to.slots[0].filePath="b.wav"; to.slots[0].active=true;
         SceneTransitionPlan plan; buildDirectPlan(from,to,0,1,30000,44100.0,plan);
-        // This is a same-slot different asset → Enter with implicit Leave at T
+        // This is a same-slot different asset -> Enter with implicit Leave at T
         REQUIRE(plan.slots[0].action==SlotPlanAction::Enter);
         // Should have GainRamp at T (leave) and GainRamp+Release+PcmFlip at T+fade
         int leaveAt=-1, relAt=-1;

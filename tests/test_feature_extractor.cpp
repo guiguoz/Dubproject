@@ -28,7 +28,7 @@ static std::vector<float> makeSine(float freqHz, float durationSec,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Sprint 9.1 — MixFeatures struct + basic extraction
+// Sprint 9.1 - MixFeatures struct + basic extraction
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_CASE("FeatureExtractor -- empty buffer returns zero features", "[feature_extractor]")
@@ -50,7 +50,7 @@ TEST_CASE("FeatureExtractor -- duration is correct", "[feature_extractor]")
 
 TEST_CASE("FeatureExtractor -- low-freq signal low-band dominant", "[feature_extractor]")
 {
-    // 80 Hz sine: sub-bass → lowFrac should dominate over mid and high
+    // 80 Hz sine: sub-bass -> lowFrac should dominate over mid and high
     auto pcm = makeSine(80.f, 0.5f);
     auto f = fe::FeatureExtractor::extract(pcm, 44100.0);
     REQUIRE(f.lowFrac > f.midFrac);
@@ -66,12 +66,12 @@ TEST_CASE("FeatureExtractor -- high-freq signal high-band dominant", "[feature_e
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Sprint 9.2 — centroid ≈ 440 Hz, crest ≈ sqrt(2)
+// Sprint 9.2 - centroid ≈ 440 Hz, crest ≈ sqrt(2)
 // ─────────────────────────────────────────────────────────────────────────────
 
 TEST_CASE("FeatureExtractor -- sine 440 Hz centroid near 440 Hz", "[feature_extractor]")
 {
-    // 9.2 validation: sine 440 Hz → spectralCentroid ≈ 440 Hz (±30 Hz)
+    // 9.2 validation: sine 440 Hz -> spectralCentroid ≈ 440 Hz (+-30 Hz)
     auto pcm = makeSine(440.f, 0.5f);
     auto f = fe::FeatureExtractor::extract(pcm, 44100.0);
     REQUIRE(f.spectralCentroid == Approx(440.f).margin(30.f));
@@ -79,7 +79,7 @@ TEST_CASE("FeatureExtractor -- sine 440 Hz centroid near 440 Hz", "[feature_extr
 
 TEST_CASE("FeatureExtractor -- sine 440 Hz crest near sqrt(2)", "[feature_extractor]")
 {
-    // 9.2 validation: sine → crestFactor ≈ 1.41
+    // 9.2 validation: sine -> crestFactor ≈ 1.41
     auto pcm = makeSine(440.f, 0.5f);
     auto f = fe::FeatureExtractor::extract(pcm, 44100.0);
     REQUIRE(f.crestFactor == Approx(std::sqrt(2.f)).margin(0.05f));

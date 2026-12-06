@@ -14,15 +14,15 @@
 using namespace engine;
 
 // ══════════════════════════════════════════════════════════════════════════════
-// T-TSAN : scénario multi-thread pour ThreadSanitizer
+// T-TSAN : scenario multi-thread pour ThreadSanitizer
 //
 // Trois threads tournent en boucle pendant ~200 ms :
-//   1. Audio thread   — appelle Transport::advance() + AudioGraph::processBlock()
-//   2. Message thread — modifie BPM, patterns, rôles, gains, mute, scene
-//   3. Mix thread     — appelle AudioGraph::updateAutoMixTargets()
+//   1. Audio thread   - appelle Transport::advance() + AudioGraph::processBlock()
+//   2. Message thread - modifie BPM, patterns, roles, gains, mute, scene
+//   3. Mix thread     - appelle AudioGraph::updateAutoMixTargets()
 //
-// Si TSan est actif, toute data race non protégée sera rapportée.
-// Si TSan n'est pas actif, le test vérifie simplement l'absence de crash.
+// Si TSan est actif, toute data race non protegee sera rapportee.
+// Si TSan n'est pas actif, le test verifie simplement l'absence de crash.
 // ══════════════════════════════════════════════════════════════════════════════
 
 static constexpr double kSampleRate = 44100.0;
@@ -43,7 +43,7 @@ static SlotPcm makeTestPcm() {
     return pcm;
 }
 
-TEST_CASE("T-TSAN: multi-thread stress — audio + message + mix", "[tsan]") {
+TEST_CASE("T-TSAN: multi-thread stress - audio + message + mix", "[tsan]") {
     // ── Setup ────────────────────────────────────────────────────────────────
     Transport transport;
     transport.prepare(kSampleRate, 120.0);
@@ -58,7 +58,7 @@ TEST_CASE("T-TSAN: multi-thread stress — audio + message + mix", "[tsan]") {
         graph.slotPlayer().setGain(s, 0.8f);
     }
 
-    // Poser les rôles
+    // Poser les roles
     graph.setSlotRole(0, SlotRole::Kick);
     graph.setSlotRole(1, SlotRole::Bass);
     graph.setSlotRole(2, SlotRole::Melodic);
@@ -75,10 +75,10 @@ TEST_CASE("T-TSAN: multi-thread stress — audio + message + mix", "[tsan]") {
     // Buffer de sortie audio
     std::vector<float> output(static_cast<size_t>(kBlockSize) * 2, 0.f);
 
-    // Flag d'arrêt
+    // Flag d'arret
     std::atomic<bool> stop{false};
 
-    // Compteur d'itérations (pour vérifier que tournent bien)
+    // Compteur d'iterations (pour verifier que tournent bien)
     std::atomic<int64_t> audioIters{0};
     std::atomic<int64_t> messageIters{0};
     std::atomic<int64_t> mixIters{0};
@@ -88,7 +88,7 @@ TEST_CASE("T-TSAN: multi-thread stress — audio + message + mix", "[tsan]") {
         while (!stop.load(std::memory_order_relaxed)) {
             const auto ts = transport.advance(kBlockSize);
 
-            // Générer des events (comme dans le vrai pipeline)
+            // Generer des events (comme dans le vrai pipeline)
             EventScheduler scheduler;
             graph.sequencer().generateEvents(ts, ts.blockStart, kBlockSize,
                                              0.0f, scheduler);
@@ -130,13 +130,13 @@ TEST_CASE("T-TSAN: multi-thread stress — audio + message + mix", "[tsan]") {
                     graph.slotPlayer().setMuted(1, (step % 3) == 0);
                     break;
                 case 3:
-                    // Stress triple-buffer : modification de paramètres non-pattern.
+                    // Stress triple-buffer : modification de parametres non-pattern.
                     // Teste la contention thread sans exercer le buffer pattern.
                     graph.setSlotRole(2, (step % 2 == 0) ? SlotRole::Melodic
                                                           : SlotRole::Pad);
                     break;
                 case 4:
-                    // Changer le rôle d'un slot
+                    // Changer le role d'un slot
                     graph.setSlotRole(2, (step % 2 == 0) ? SlotRole::Melodic
                                                           : SlotRole::Pad);
                     break;
@@ -180,13 +180,13 @@ TEST_CASE("T-TSAN: multi-thread stress — audio + message + mix", "[tsan]") {
     // ── Laisser tourner ~200 ms ─────────────────────────────────────────────
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
-    // ── Arrêter ──────────────────────────────────────────────────────────────
+    // ── Arreter ──────────────────────────────────────────────────────────────
     stop.store(true, std::memory_order_relaxed);
     audioThread.join();
     messageThread.join();
     mixThread.join();
 
-    // ── Vérifier que les threads ont bien tourné ─────────────────────────────
+    // ── Verifier que les threads ont bien tourne ─────────────────────────────
     REQUIRE(audioIters.load() > 0);
     REQUIRE(messageIters.load() > 0);
     REQUIRE(mixIters.load() > 0);
@@ -197,7 +197,7 @@ TEST_CASE("T-TSAN: multi-thread stress — audio + message + mix", "[tsan]") {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// T-TSAN2 : stress import concurrent — même slot + slots différents
+// T-TSAN2 : stress import concurrent - meme slot + slots differents
 // ══════════════════════════════════════════════════════════════════════════════
 
 TEST_CASE("T-TSAN2: concurrent slot operations", "[tsan]") {
@@ -232,7 +232,7 @@ TEST_CASE("T-TSAN2: concurrent slot operations", "[tsan]") {
         }
     });
 
-    // Thread message : chargements de PCM concurrents sur différents slots
+    // Thread message : chargements de PCM concurrents sur differents slots
     std::thread msgThread([&] {
         int iter = 0;
         while (!stop.load(std::memory_order_relaxed)) {

@@ -1,16 +1,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Transitions de scène : frontière = FIN DU CYCLE de la scène courante
-// + recalage de phase de la scène entrante (elle redémarre sur son step 0).
+// Transitions de scene : frontiere = FIN DU CYCLE de la scene courante
+// + recalage de phase de la scene entrante (elle redemarre sur son step 0).
 //
-// Bug corrigé (rapport utilisateur) :
-//   « je lis la scène A (64 pas) et demande le passage en scène B : le passage
-//     se fait au milieu de la scène A. Je lis B (32 pas) et demande le retour
-//     en A : ça revient au milieu de A. »
+// Bug corrige (rapport utilisateur) :
+//   " je lis la scene A (64 pas) et demande le passage en scene B : le passage
+//     se fait au milieu de la scene A. Je lis B (32 pas) et demande le retour
+//     en A : ca revient au milieu de A. "
 //
-// Cause : la frontière était `nextBoundary(ts, 16)` (prochaine mesure) quelle
-// que soit la longueur des scènes, et l'index dans le pattern était
-// `stepGlobal % numSteps` — la scène entrante reprenait donc à un step
-// arbitraire (ex. retour en A de 64 pas sur une frontière ≡ 48 → step 48).
+// Cause : la frontiere etait `nextBoundary(ts, 16)` (prochaine mesure) quelle
+// que soit la longueur des scenes, et l'index dans le pattern etait
+// `stepGlobal % numSteps` - la scene entrante reprenait donc a un step
+// arbitraire (ex. retour en A de 64 pas sur une frontiere ≡ 48 -> step 48).
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include <catch2/catch_test_macros.hpp>
@@ -48,7 +48,7 @@ SceneData makeScene(int barsTrack0, int barsTrack1 = 0)
     return sc;
 }
 
-// Collecte les triggers d'un slot sur une plage de steps, en avançant par blocs.
+// Collecte les triggers d'un slot sur une plage de steps, en avancant par blocs.
 std::vector<int64_t> collectTriggers(Sequencer& seq, const TransportState& ts,
                                      int slot, int64_t fromStep, int64_t toStep,
                                      int32_t blockSize = 512)
@@ -77,9 +77,9 @@ std::vector<int64_t> collectTriggers(Sequencer& seq, const TransportState& ts,
 
 } // namespace
 
-// ─── Règle de frontière ──────────────────────────────────────────────────────
+// ─── Regle de frontiere ──────────────────────────────────────────────────────
 
-TEST_CASE("Cycle de scène — plus longue piste, jamais sous une mesure", "[transition][cycle]")
+TEST_CASE("Cycle de scene - plus longue piste, jamais sous une mesure", "[transition][cycle]")
 {
     REQUIRE(sceneCycleSteps(makeScene(1))  == 16);
     REQUIRE(sceneCycleSteps(makeScene(4))  == 64);   // A : 4 mesures
@@ -88,44 +88,44 @@ TEST_CASE("Cycle de scène — plus longue piste, jamais sous une mesure", "[tra
     REQUIRE(sceneCycleSteps(makeScene(3))  == 48);   // 3 mesures = 48 pas
 }
 
-TEST_CASE("Frontière — fin du CYCLE courant, pas la prochaine mesure", "[transition][cycle]")
+TEST_CASE("Frontiere - fin du CYCLE courant, pas la prochaine mesure", "[transition][cycle]")
 {
-    const TransportState ts = makeTs(sampleOfStep(makeTs(), 40));   // mesure 3 d'une scène de 4 mesures
+    const TransportState ts = makeTs(sampleOfStep(makeTs(), 40));   // mesure 3 d'une scene de 4 mesures
 
-    // Scène A = 64 pas → la bascule tombe au step 64 (fin du cycle), pas au step 48.
+    // Scene A = 64 pas -> la bascule tombe au step 64 (fin du cycle), pas au step 48.
     const TransitionBoundary bA = planTransitionBoundary(ts, makeScene(4));
     REQUIRE(bA.cycleSteps == 64);
     REQUIRE(bA.step       == 64);
     REQUIRE(bA.sample     == sampleOfStep(ts, 64));
     REQUIRE(bA.step % 64  == 0);          // toutes les pistes de A sont sur leur step 0
 
-    // L'ancienne règle (« prochaine mesure ») tombait bien au milieu du cycle :
+    // L'ancienne regle (" prochaine mesure ") tombait bien au milieu du cycle :
     REQUIRE(stepIndexAt(ts, nextBoundary(ts, 16)) == 48);
 
-    // Scène B = 32 pas → fin du cycle à 64 depuis le step 40 (32 % n'est pas la règle).
+    // Scene B = 32 pas -> fin du cycle a 64 depuis le step 40 (32 % n'est pas la regle).
     const TransitionBoundary bB = planTransitionBoundary(ts, makeScene(2));
     REQUIRE(bB.step == 64);
 }
 
-TEST_CASE("Frontière — pile sur une frontière : on joue le cycle complet", "[transition][cycle]")
+TEST_CASE("Frontiere - pile sur une frontiere : on joue le cycle complet", "[transition][cycle]")
 {
     const TransportState ts = makeTs(sampleOfStep(makeTs(), 64));  // exactement step 64
     const TransitionBoundary b = planTransitionBoundary(ts, makeScene(4));
-    REQUIRE(b.step == 128);        // cycle suivant, jamais une bascule instantanée
+    REQUIRE(b.step == 128);        // cycle suivant, jamais une bascule instantanee
     REQUIRE(b.step % 64 == 0);
 
-    // Au step 63 (dernier step du cycle) : la bascule est à 64, soit un step plus tard.
+    // Au step 63 (dernier step du cycle) : la bascule est a 64, soit un step plus tard.
     const TransportState ts63 = makeTs(sampleOfStep(makeTs(), 63));
     REQUIRE(planTransitionBoundary(ts63, makeScene(4)).step == 64);
 }
 
-// ─── Recalage de phase : la scène entrante redémarre sur son step 0 ──────────
+// ─── Recalage de phase : la scene entrante redemarre sur son step 0 ──────────
 
-TEST_CASE("Recalage — B (32 pas) démarre sur son step 0 après une frontière à 48",
+TEST_CASE("Recalage - B (32 pas) demarre sur son step 0 apres une frontiere a 48",
           "[transition][cycle][phase]")
 {
     // Cas critique : A = 3 mesures (cycle 48), B = 2 mesures (32).
-    // 48 % 32 == 16 → sans recalage, B reprendrait à son step 16 (milieu de pattern).
+    // 48 % 32 == 16 -> sans recalage, B reprendrait a son step 16 (milieu de pattern).
     Sequencer seq;
     const TransportState ts = makeTs();
 
@@ -146,18 +146,18 @@ TEST_CASE("Recalage — B (32 pas) démarre sur son step 0 après une frontière
     REQUIRE(trigs.size() >= 3);
     REQUIRE(trigs[0] == sampleOfStep(ts, 0));
 
-    // ...puis B démarre à la frontière sur SON step 0 (pas sur son step 16)...
+    // ...puis B demarre a la frontiere sur SON step 0 (pas sur son step 16)...
     REQUIRE(trigs[1] == sampleOfStep(ts, 48));
 
-    // ...et son step 8 suit 8 pas plus tard dans le nouveau référentiel (48+8 = 56).
+    // ...et son step 8 suit 8 pas plus tard dans le nouveau referentiel (48+8 = 56).
     REQUIRE(trigs[2] == sampleOfStep(ts, 56));
 }
 
-TEST_CASE("Recalage — sans 3e argument, la phase historique est conservée",
+TEST_CASE("Recalage - sans 3e argument, la phase historique est conservee",
           "[transition][cycle][phase]")
 {
-    // Non-régression : la surcharge 2 arguments garde `step % numSteps`
-    // (utilisée par les tests P0 sync et l'édition live).
+    // Non-regression : la surcharge 2 arguments garde `step % numSteps`
+    // (utilisee par les tests P0 sync et l'edition live).
     Sequencer seq;
     const TransportState ts = makeTs();
 
@@ -168,7 +168,7 @@ TEST_CASE("Recalage — sans 3e argument, la phase historique est conservée",
     staged[0].numSteps = 16; staged[0].steps[0] = true;
 
     const int64_t boundary = sampleOfStep(ts, 16);
-    seq.stageForBoundary(staged, boundary);          // 2 args → pas de recalage
+    seq.stageForBoundary(staged, boundary);          // 2 args -> pas de recalage
 
     const auto trigs = collectTriggers(seq, ts, 0, 0, 32);
     REQUIRE(trigs.size() == 2);
@@ -177,16 +177,16 @@ TEST_CASE("Recalage — sans 3e argument, la phase historique est conservée",
     REQUIRE(seq.phaseBase(0) == 0);
 }
 
-TEST_CASE("Recalage — clearStaged NE touche PAS la base de phase", "[transition][cycle][phase]")
+TEST_CASE("Recalage - clearStaged NE touche PAS la base de phase", "[transition][cycle][phase]")
 {
     // Invariant : la base de phase appartient au transport, pas au stage.
-    // clearStaged() annule le flip pattern mais ne remet pas phaseBase à 0.
-    // C'est resetPatternPhase() qui est prévu pour ça (appelé par play()).
+    // clearStaged() annule le flip pattern mais ne remet pas phaseBase a 0.
+    // C'est resetPatternPhase() qui est prevu pour ca (appele par play()).
     //
-    // NOTE : stageForBoundary() écrit dans stagedPhaseBase_, pas dans phaseBase_[].
-    // La base effective n'est posée dans phaseBase_[] qu'à publishStaged() (audio).
-    // Le test simule donc d'abord le bloc audio traversant la frontière, puis
-    // vérifie que clearStaged() ne touche pas à la base déjà publiée.
+    // NOTE : stageForBoundary() ecrit dans stagedPhaseBase_, pas dans phaseBase_[].
+    // La base effective n'est posee dans phaseBase_[] qu'a publishStaged() (audio).
+    // Le test simule donc d'abord le bloc audio traversant la frontiere, puis
+    // verifie que clearStaged() ne touche pas a la base deja publiee.
     Sequencer seq;
     const TransportState ts = makeTs();
     TrackPattern patA{}; patA.numSteps = 16; patA.steps[0] = true;
@@ -198,7 +198,7 @@ TEST_CASE("Recalage — clearStaged NE touche PAS la base de phase", "[transitio
     const int64_t boundary = sampleOfStep(ts, boundaryStep);
     seq.stageForBoundary(staged, boundary, boundaryStep);
 
-    // Bloc audio traversant la frontière → publishStaged() → phaseBase_ = 48
+    // Bloc audio traversant la frontiere -> publishStaged() -> phaseBase_ = 48
     {
         EventScheduler sched;
         const int64_t blockStart = boundary - 512;
@@ -207,15 +207,15 @@ TEST_CASE("Recalage — clearStaged NE touche PAS la base de phase", "[transitio
         blk.samplePos  = blockStart + 1024;
         seq.generateEvents(blk, blockStart, 1024, 0.f, sched);
     }
-    REQUIRE(seq.phaseBase(0) == boundaryStep);  // publiée par l'audio
-    REQUIRE(seq.hasStaged() == false);           // stage consommé
+    REQUIRE(seq.phaseBase(0) == boundaryStep);  // publiee par l'audio
+    REQUIRE(seq.hasStaged() == false);           // stage consomme
 
-    // clearStaged() NE doit PAS remettre phaseBase à 0
+    // clearStaged() NE doit PAS remettre phaseBase a 0
     seq.clearStaged();
     REQUIRE(seq.hasStaged() == false);
-    REQUIRE(seq.phaseBase(0) == boundaryStep);  // base préservée
+    REQUIRE(seq.phaseBase(0) == boundaryStep);  // base preservee
 
-    // resetPatternPhase() remet bien à 0 (appelé par play()/navigation arrêtée).
+    // resetPatternPhase() remet bien a 0 (appele par play()/navigation arretee).
     seq.resetPatternPhase();
     REQUIRE(seq.phaseBase(0) == 0);
 
@@ -227,12 +227,12 @@ TEST_CASE("Recalage — clearStaged NE touche PAS la base de phase", "[transitio
     REQUIRE(trigs[1] == sampleOfStep(ts, 32));
 }
 
-TEST_CASE("Recalage — la base de phase survit au republish post-commit (régression D1)",
+TEST_CASE("Recalage - la base de phase survit au republish post-commit (regression D1)",
           "[transition][cycle][phase]")
 {
-    // Régression : applyScene appelle prepareStepBuffer → clearStaged ~33 ms après
-    // la frontière. Avant le correctif, cela remettait phaseBase à 0 et B démarrait
-    // au milieu de son pattern (ex. frontière=64, B=48 pas → index 64%48=16).
+    // Regression : applyScene appelle prepareStepBuffer -> clearStaged ~33 ms apres
+    // la frontiere. Avant le correctif, cela remettait phaseBase a 0 et B demarrait
+    // au milieu de son pattern (ex. frontiere=64, B=48 pas -> index 64%48=16).
     Sequencer seq;
     const TransportState ts = makeTs();
 
@@ -240,14 +240,14 @@ TEST_CASE("Recalage — la base de phase survit au republish post-commit (régre
     TrackPattern patA{}; patA.numSteps = 64; patA.steps[0] = true;
     *seq.patterns().writeBuffer(0) = patA; seq.patterns().publish();
 
-    // Stage B (48 pas) pour la frontière au step 64
+    // Stage B (48 pas) pour la frontiere au step 64
     TrackPattern stagedB[kMaxSlots] = {};
     stagedB[0].numSteps = 48; stagedB[0].steps[0] = true;
     const int64_t boundaryStep = 64;
     const int64_t boundary = sampleOfStep(ts, boundaryStep);
     seq.stageForBoundary(stagedB, boundary, boundaryStep);
 
-    // Bloc audio traversant la frontière → publishStaged() pose phaseBase = 64
+    // Bloc audio traversant la frontiere -> publishStaged() pose phaseBase = 64
     {
         EventScheduler sched;
         const int64_t blockStart = boundary - 512;
@@ -257,28 +257,28 @@ TEST_CASE("Recalage — la base de phase survit au republish post-commit (régre
         blk.samplePos  = blockStart + blockLen;
         seq.generateEvents(blk, blockStart, blockLen, 0.f, sched);
     }
-    REQUIRE(seq.phaseBase(0) == boundaryStep);  // base posée par publishStaged
+    REQUIRE(seq.phaseBase(0) == boundaryStep);  // base posee par publishStaged
 
-    // Simuler le tick timer : clearStaged() + republier B (équivalent prepareStepBuffer)
+    // Simuler le tick timer : clearStaged() + republier B (equivalent prepareStepBuffer)
     seq.clearStaged();
     *seq.patterns().writeBuffer(0) = stagedB[0]; seq.patterns().publish();
 
-    // RÉGRESSION : avant le correctif, phaseBase retombait à 0 → index = 64%48 = 16
-    REQUIRE(seq.phaseBase(0) == boundaryStep);  // base préservée — échouait avant fix
+    // REGRESSION : avant le correctif, phaseBase retombait a 0 -> index = 64%48 = 16
+    REQUIRE(seq.phaseBase(0) == boundaryStep);  // base preservee - echouait avant fix
 
-    // Vérifier que B déclenche bien sur son step 0 (= global step 64), pas sur 16
-    const int64_t expectedFirst = sampleOfStep(ts, 64);   // B step 0 ← correct
+    // Verifier que B declenche bien sur son step 0 (= global step 64), pas sur 16
+    const int64_t expectedFirst = sampleOfStep(ts, 64);   // B step 0 <- correct
     const auto trigs = collectTriggers(seq, ts, 0, boundaryStep, boundaryStep + 49);
     REQUIRE(!trigs.empty());
     REQUIRE(trigs[0] == expectedFirst);  // 352800 ; avant fix : sampleOfStep(ts, 80) = 441000
 }
 
-TEST_CASE("Recalage — swing : pas de coup fantôme sur la fin du pattern entrant",
+TEST_CASE("Recalage - swing : pas de coup fantome sur la fin du pattern entrant",
           "[transition][cycle][phase][swing]")
 {
-    // Avec du swing, un step du cycle sortant peut être relâché APRÈS la frontière
-    // (swing = 1.0 → décalage ≈ 1 step). Sans garde, il déclencherait la dernière
-    // case du pattern entrant — un coup fantôme au sample exact de la bascule.
+    // Avec du swing, un step du cycle sortant peut etre relache APRES la frontiere
+    // (swing = 1.0 -> decalage ≈ 1 step). Sans garde, il declencherait la derniere
+    // case du pattern entrant - un coup fantome au sample exact de la bascule.
     Sequencer seq;
     const TransportState ts = makeTs();
 
@@ -295,8 +295,8 @@ TEST_CASE("Recalage — swing : pas de coup fantôme sur la fin du pattern entra
     const auto quiet = collectTriggers(seq, ts, 0, boundaryStep, boundaryStep + 1);
     REQUIRE(quiet.empty());
 
-    // Même contrôle avec un swing maximal : le step 15 de A est relâché 1 sample
-    // après la frontière, mais il appartient au cycle précédent → ignoré.
+    // Meme controle avec un swing maximal : le step 15 de A est relache 1 sample
+    // apres la frontiere, mais il appartient au cycle precedent -> ignore.
     Sequencer seq2;
     *seq2.patterns().writeBuffer(0) = patA; seq2.patterns().publish();
     seq2.stageForBoundary(staged, boundary, boundaryStep);
@@ -317,9 +317,9 @@ TEST_CASE("Recalage — swing : pas de coup fantôme sur la fin du pattern entra
     REQUIRE(afterBoundary.empty());
 }
 
-// ─── Scénario utilisateur de bout en bout (A 64 ↔ B 32) ─────────────────────
+// ─── Scenario utilisateur de bout en bout (A 64 ↔ B 32) ─────────────────────
 
-TEST_CASE("Scénario rapporté — A(64) → B(32) → A(64) : aucun démarrage au milieu",
+TEST_CASE("Scenario rapporte - A(64) -> B(32) -> A(64) : aucun demarrage au milieu",
           "[transition][cycle][phase]")
 {
     const TransportState ts0 = makeTs();
@@ -330,15 +330,15 @@ TEST_CASE("Scénario rapporté — A(64) → B(32) → A(64) : aucun démarrage 
     TrackPattern patA{}; patA.numSteps = 64; patA.steps[0] = true;
     *seq.patterns().writeBuffer(0) = patA; seq.patterns().publish();
 
-    // ── A joue : son step 0 tombe aux steps 0, 64, 128… ──────────────────────
+    // ── A joue : son step 0 tombe aux steps 0, 64, 128... ──────────────────────
     {
         const auto t = collectTriggers(seq, ts0, 0, 0, 48);
         REQUIRE(t.size() == 1);
         REQUIRE(t[0] == sampleOfStep(ts0, 0));
     }
 
-    // ── Navigation demandée au step 40 (milieu de la mesure 3 de A) ──────────
-    // Frontière = fin du cycle de A = step 64 (et non 48 = prochaine mesure).
+    // ── Navigation demandee au step 40 (milieu de la mesure 3 de A) ──────────
+    // Frontiere = fin du cycle de A = step 64 (et non 48 = prochaine mesure).
     const TransitionBoundary b1 = planTransitionBoundary(makeTs(sampleOfStep(ts0, 40)), A);
     REQUIRE(b1.step == 64);
     REQUIRE(b1.step % sceneCycleSteps(A) == 0);      // A a fini son cycle
@@ -347,17 +347,17 @@ TEST_CASE("Scénario rapporté — A(64) → B(32) → A(64) : aucun démarrage 
     stagedB[0].numSteps = 32; stagedB[0].steps[0] = true;
     seq.stageForBoundary(stagedB, b1.sample, b1.step);
 
-    // ── A termine son cycle puis B démarre sur SON step 0 (64 % 32 == 0) ─────
+    // ── A termine son cycle puis B demarre sur SON step 0 (64 % 32 == 0) ─────
     {
         const auto t = collectTriggers(seq, ts0, 0, 40, 97);   // borne haute exclusive
         REQUIRE(t.size() == 2);
-        REQUIRE(stepIndexAt(ts0, t[0]) == 64);       // unique trigger à la frontière : B step 0
+        REQUIRE(stepIndexAt(ts0, t[0]) == 64);       // unique trigger a la frontiere : B step 0
         REQUIRE(stepIndexAt(ts0, t[1]) == 96);       // B boucle (64 + 32)
-        REQUIRE(seq.phaseBase(0) == 64);             // base de phase posée
+        REQUIRE(seq.phaseBase(0) == 64);             // base de phase posee
     }
 
-    // ── Retour en A demandé au step 80 (milieu de B) ─────────────────────────
-    // Frontière = fin du cycle de B = step 96 ; A doit repartir à SON step 0.
+    // ── Retour en A demande au step 80 (milieu de B) ─────────────────────────
+    // Frontiere = fin du cycle de B = step 96 ; A doit repartir a SON step 0.
     const TransitionBoundary b2 = planTransitionBoundary(makeTs(sampleOfStep(ts0, 80)), B);
     REQUIRE(b2.step == 96);
     REQUIRE((b2.step - b1.step) % sceneCycleSteps(B) == 0);   // B a fini son cycle
@@ -369,12 +369,12 @@ TEST_CASE("Scénario rapporté — A(64) → B(32) → A(64) : aucun démarrage 
     {
         const auto t = collectTriggers(seq, ts0, 0, 96, 144);
         REQUIRE(t.size() == 1);
-        REQUIRE(stepIndexAt(ts0, t[0]) == 96);       // A repart à son step 0…
-        // …et non au milieu de son pattern : sans recalage l'index serait 96 % 64 = 32.
+        REQUIRE(stepIndexAt(ts0, t[0]) == 96);       // A repart a son step 0...
+        // ...et non au milieu de son pattern : sans recalage l'index serait 96 % 64 = 32.
         REQUIRE((stepIndexAt(ts0, t[0]) - seq.phaseBase(0)) % sceneCycleSteps(A) == 0);
     }
 
-    // ── A continue : cycle complet de 64 pas depuis la frontière ─────────────
+    // ── A continue : cycle complet de 64 pas depuis la frontiere ─────────────
     {
         const auto t = collectTriggers(seq, ts0, 0, 144, 168);
         REQUIRE(t.size() == 1);
@@ -382,13 +382,13 @@ TEST_CASE("Scénario rapporté — A(64) → B(32) → A(64) : aucun démarrage 
     }
 }
 
-// ─── UI : index par piste aligné sur l'audio ─────────────────────────────────
+// ─── UI : index par piste aligne sur l'audio ─────────────────────────────────
 
-TEST_CASE("Sequencer — numStepsForSlot expose la longueur jouée", "[transition][cycle]")
+TEST_CASE("Sequencer - numStepsForSlot expose la longueur jouee", "[transition][cycle]")
 {
     Sequencer seq;
     TrackPattern p{}; p.numSteps = 48;
     *seq.patterns().writeBuffer(2) = p; seq.patterns().publish();
     REQUIRE(seq.numStepsForSlot(2) == 48);
-    REQUIRE(seq.numStepsForSlot(99) == 16);      // hors bornes → valeur neutre
+    REQUIRE(seq.numStepsForSlot(99) == 16);      // hors bornes -> valeur neutre
 }

@@ -8,8 +8,8 @@ using namespace engine;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-// Crée un PCM mono rempli d'une rampe : data[i] = (i+1) * 0.01f
-// Valeur initiale : 0.01f > kFadeThreshold (0.001f) → déclenche le micro-fade.
+// Cree un PCM mono rempli d'une rampe : data[i] = (i+1) * 0.01f
+// Valeur initiale : 0.01f > kFadeThreshold (0.001f) -> declenche le micro-fade.
 static SlotPcm makeMono(int numFrames, float value = 0.5f) {
     SlotPcm pcm;
     pcm.numChannels = 1;
@@ -19,8 +19,8 @@ static SlotPcm makeMono(int numFrames, float value = 0.5f) {
     return pcm;
 }
 
-// Crée un PCM mono dont chaque frame a une valeur unique (index + 1) * 0.001f.
-// Valeur initiale 0.001f == kFadeThreshold → PAS de micro-fade (seuil strict >).
+// Cree un PCM mono dont chaque frame a une valeur unique (index + 1) * 0.001f.
+// Valeur initiale 0.001f == kFadeThreshold -> PAS de micro-fade (seuil strict >).
 static SlotPcm makeMonoRamp(int numFrames) {
     SlotPcm pcm;
     pcm.numChannels = 1;
@@ -32,8 +32,8 @@ static SlotPcm makeMonoRamp(int numFrames) {
     return pcm;
 }
 
-// Crée un PCM stéréo interleaved : L[i] = (i+1)*0.001f, R[i] = -(i+1)*0.001f
-// Valeur L[0] = 0.001f → PAS de micro-fade.
+// Cree un PCM stereo interleaved : L[i] = (i+1)*0.001f, R[i] = -(i+1)*0.001f
+// Valeur L[0] = 0.001f -> PAS de micro-fade.
 static SlotPcm makeStereoRamp(int numFrames) {
     SlotPcm pcm;
     pcm.numChannels = 2;
@@ -47,7 +47,7 @@ static SlotPcm makeStereoRamp(int numFrames) {
     return pcm;
 }
 
-// TransportState minimal (non utilisé par le rendu en M3 mais requis par l'API).
+// TransportState minimal (non utilise par le rendu en M3 mais requis par l'API).
 static TransportState makeTS() {
     TransportState ts;
     ts.samplePos      = 0;
@@ -59,7 +59,7 @@ static TransportState makeTS() {
     return ts;
 }
 
-// Construit un EngineEvent Trigger pour un slot donné.
+// Construit un EngineEvent Trigger pour un slot donne.
 static EngineEvent makeTrigger(int slot) {
     EngineEvent ev{};
     ev.time = 0;
@@ -68,7 +68,7 @@ static EngineEvent makeTrigger(int slot) {
     return ev;
 }
 
-// Wrap un EngineEvent en EventWithOffset (offset 0 par défaut).
+// Wrap un EngineEvent en EventWithOffset (offset 0 par defaut).
 static EventWithOffset wrap(const EngineEvent& ev, int32_t offset = 0) {
     return { offset, ev };
 }
@@ -80,7 +80,7 @@ static void wrapAll(const EngineEvent* src, int count,
         dst[i] = { 0, src[i] };
 }
 
-// ─── T-SP1a : ONE-SHOT mono → sortie bit-identique au PCM (gain 1.0) ─────────
+// ─── T-SP1a : ONE-SHOT mono -> sortie bit-identique au PCM (gain 1.0) ─────────
 TEST_CASE("T-SP1a: ONE-SHOT mono output is bit-identical to PCM (no fade)", "[slotplayer]") {
     // Valeur frame 0 = 0.001f (== threshold, pas de fade)
     const int N = 32;
@@ -93,7 +93,7 @@ TEST_CASE("T-SP1a: ONE-SHOT mono output is bit-identical to PCM (no fade)", "[sl
     std::vector<float> out(static_cast<size_t>(N) * 2u, 0.f);
     sp.processBlock(ts, out.data(), N, &wrap(ev), 1);
 
-    // Vérifier chaque frame : L == R == pcm[i]
+    // Verifier chaque frame : L == R == pcm[i]
     for (int i = 0; i < N; ++i) {
         const float expected = static_cast<float>(i + 1) * 0.001f;
         REQUIRE(out[static_cast<size_t>(i) * 2u]      == expected);
@@ -101,7 +101,7 @@ TEST_CASE("T-SP1a: ONE-SHOT mono output is bit-identical to PCM (no fade)", "[sl
     }
 }
 
-// ─── T-SP1b : ONE-SHOT stéréo → sortie bit-identique ─────────────────────────
+// ─── T-SP1b : ONE-SHOT stereo -> sortie bit-identique ─────────────────────────
 TEST_CASE("T-SP1b: ONE-SHOT stereo output is bit-identical to PCM", "[slotplayer]") {
     const int N = 16;
     SlotPlayer sp;
@@ -121,7 +121,7 @@ TEST_CASE("T-SP1b: ONE-SHOT stereo output is bit-identical to PCM", "[slotplayer
     }
 }
 
-// ─── T-SP1c : FREE → même chemin de rendu que ONE-SHOT ───────────────────────
+// ─── T-SP1c : FREE -> meme chemin de rendu que ONE-SHOT ───────────────────────
 TEST_CASE("T-SP1c: FREE mode output matches PCM for first N frames", "[slotplayer]") {
     const int N = 24;
     SlotPlayer sp;
@@ -140,13 +140,13 @@ TEST_CASE("T-SP1c: FREE mode output matches PCM for first N frames", "[slotplaye
     }
 }
 
-// ─── T-SP1d : slot muté → sortie = zéro ─────────────────────────────────────
+// ─── T-SP1d : slot mute -> sortie = zero ─────────────────────────────────────
 TEST_CASE("T-SP1d: muted slot produces zero output", "[slotplayer]") {
     const int N = 16;
     SlotPlayer sp;
     sp.loadSlot(0, makeMonoRamp(N), PlayMode::OneShot);
 
-    // Muter via un événement Mute avant le Trigger
+    // Muter via un evenement Mute avant le Trigger
     const auto ts = makeTS();
     EngineEvent evs[2];
     evs[0].time = 0; evs[0].type = EventType::Mute;    evs[0].slot = 0;
@@ -161,21 +161,21 @@ TEST_CASE("T-SP1d: muted slot produces zero output", "[slotplayer]") {
         REQUIRE(out[static_cast<size_t>(i)] == 0.f);
 }
 
-// ─── T-SP1e : retrigger → fade-out ancienne voix, nouvelle démarre à plein gain ─
+// ─── T-SP1e : retrigger -> fade-out ancienne voix, nouvelle demarre a plein gain ─
 // L'ancienne voix fond sur kRetrigFadeLen=64 frames (≈1.5 ms) ; la nouvelle
-// démarre immédiatement à gain plein → attaque préservée, pas de doublement durable.
+// demarre immediatement a gain plein -> attaque preservee, pas de doublement durable.
 // Pendant le fade-out (64 frames) : sortie ∈ [C, 2·C] (bref overlap).
-// Après le fade-out : seule la nouvelle voix → sortie exactement C.
-TEST_CASE("T-SP1e: retrigger — fade-out ancienne voix, nouvelle voix à plein gain", "[slotplayer]") {
+// Apres le fade-out : seule la nouvelle voix -> sortie exactement C.
+TEST_CASE("T-SP1e: retrigger - fade-out ancienne voix, nouvelle voix a plein gain", "[slotplayer]") {
     const int   N = 1000;
-    const float C = 0.001f;   // == kFadeThreshold → pas de micro-fade au 1er trigger
+    const float C = 0.001f;   // == kFadeThreshold -> pas de micro-fade au 1er trigger
     SlotPlayer sp;
     sp.loadSlot(0, makeMono(N, C), PlayMode::OneShot);
 
     const auto ts = makeTS();
 
-    // Premier trigger : voice[0] démarre sans micro-fade (C == threshold, strict >).
-    // On rend 500 frames → voice[0].readPos=500, encore active.
+    // Premier trigger : voice[0] demarre sans micro-fade (C == threshold, strict >).
+    // On rend 500 frames -> voice[0].readPos=500, encore active.
     {
         const EngineEvent ev = makeTrigger(0);
         std::vector<float> dummy(static_cast<size_t>(500) * 2u, 0.f);
@@ -184,8 +184,8 @@ TEST_CASE("T-SP1e: retrigger — fade-out ancienne voix, nouvelle voix à plein 
     }
 
     // Second trigger : voice[0] fade-out sur kRetrigFadeLen=64 frames,
-    // voice[1] démarre à plein gain (pas de fade-in forcé sur retrigger).
-    // Pendant le fade : overlap bref [C, 2·C]. Après : exactement C.
+    // voice[1] demarre a plein gain (pas de fade-in force sur retrigger).
+    // Pendant le fade : overlap bref [C, 2·C]. Apres : exactement C.
     {
         constexpr int kFade = 64;   // kRetrigFadeLen
         const EngineEvent ev = makeTrigger(0);
@@ -202,36 +202,36 @@ TEST_CASE("T-SP1e: retrigger — fade-out ancienne voix, nouvelle voix à plein 
     }
 }
 
-// ─── T-SP1h : multi-retrigger → une seule voix active après le fade-out ──────
-TEST_CASE("T-SP1h: multi-retrigger — après fade-out, une seule voix à plein gain", "[slotplayer]") {
+// ─── T-SP1h : multi-retrigger -> une seule voix active apres le fade-out ──────
+TEST_CASE("T-SP1h: multi-retrigger - apres fade-out, une seule voix a plein gain", "[slotplayer]") {
     const int   N = 10000;
-    const float C = 0.001f;   // == kFadeThreshold → pas de micro-fade sur trigger initial
+    const float C = 0.001f;   // == kFadeThreshold -> pas de micro-fade sur trigger initial
     SlotPlayer sp;
     sp.loadSlot(0, makeMono(N, C), PlayMode::Free);
 
     const auto ts = makeTS();
 
-    // Guard Free mode : seul le premier trigger démarre la voix.
-    // Les triggers suivants sont ignorés (voix déjà active non-fading).
-    // Après kCrossfadeLen=256 frames de fade-in (fade-V) : sortie exactement C.
-    constexpr int kFade  = 256;   // kCrossfadeLen — durée du fade-V au démarrage
-    constexpr int kBlock = 300;   // > kFade : fade-in terminé avant la fin du bloc
+    // Guard Free mode : seul le premier trigger demarre la voix.
+    // Les triggers suivants sont ignores (voix deja active non-fading).
+    // Apres kCrossfadeLen=256 frames de fade-in (fade-V) : sortie exactement C.
+    constexpr int kFade  = 256;   // kCrossfadeLen - duree du fade-V au demarrage
+    constexpr int kBlock = 300;   // > kFade : fade-in termine avant la fin du bloc
 
     for (int trig = 0; trig < 5; ++trig) {
         const EngineEvent ev = makeTrigger(0);
         std::vector<float> out(static_cast<size_t>(kBlock) * 2u, 0.f);
         sp.processBlock(ts, out.data(), kBlock, &wrap(ev), 1);
 
-        // Après le fade-in (trig=0) ou sans fade (trig>0, guard bloque) : sortie = C
+        // Apres le fade-in (trig=0) ou sans fade (trig>0, guard bloque) : sortie = C
         for (int f = kFade; f < kBlock; ++f)
             REQUIRE(out[static_cast<size_t>(f) * 2u] == Catch::Approx(C).margin(1e-6f));
     }
 }
 
 
-// ─── T-SP1f : micro-fade → les 16 premiers frames ont un fade-in ──────────────
+// ─── T-SP1f : micro-fade -> les 16 premiers frames ont un fade-in ──────────────
 TEST_CASE("T-SP1f: micro-fade applies to first 16 frames when first sample > 0.001f", "[slotplayer]") {
-    // makeMono(N, 0.5f) : data[i] = 0.5f, premier sample = 0.5f > 0.001f → fade
+    // makeMono(N, 0.5f) : data[i] = 0.5f, premier sample = 0.5f > 0.001f -> fade
     const int N = 32;
     const float pcmValue = 0.5f;
     SlotPlayer sp;
@@ -243,25 +243,25 @@ TEST_CASE("T-SP1f: micro-fade applies to first 16 frames when first sample > 0.0
     std::vector<float> out(static_cast<size_t>(N) * 2u, 0.f);
     sp.processBlock(ts, out.data(), N, &wrap(ev), 1);
 
-    // Pendant les 16 premiers frames, le gain va de 0 → 1 (linéaire, step = 1/16).
-    // frame 0 : fadeGain=0 → g=0, puis fadeGain += 1/16
-    // frame 1 : fadeGain=1/16 → g=1/16
+    // Pendant les 16 premiers frames, le gain va de 0 -> 1 (lineaire, step = 1/16).
+    // frame 0 : fadeGain=0 -> g=0, puis fadeGain += 1/16
+    // frame 1 : fadeGain=1/16 -> g=1/16
     // ...
-    // frame 15 : fadeGain=15/16 → g=15/16
-    // frame 16+ : fadeGain=1 → g=1
+    // frame 15 : fadeGain=15/16 -> g=15/16
+    // frame 16+ : fadeGain=1 -> g=1
     for (int f = 0; f < 16; ++f) {
         const float expectedGain = static_cast<float>(f) / 16.f;
         const float expectedVal  = pcmValue * expectedGain;
         REQUIRE(out[static_cast<size_t>(f) * 2u] == expectedVal);
     }
 
-    // Après le fade : gain = 1.0, valeur = pcmValue
+    // Apres le fade : gain = 1.0, valeur = pcmValue
     for (int f = 16; f < N; ++f) {
         REQUIRE(out[static_cast<size_t>(f) * 2u] == pcmValue);
     }
 }
 
-// ─── T-SP1g : fin de ONE-SHOT → voix inactive après le dernier frame ──────────
+// ─── T-SP1g : fin de ONE-SHOT -> voix inactive apres le dernier frame ──────────
 TEST_CASE("T-SP1g: ONE-SHOT voice goes silent after last frame", "[slotplayer]") {
     const int N = 8;
     // makeMono sans fade (valeur 0.001f == threshold, pas de fade)
@@ -270,14 +270,14 @@ TEST_CASE("T-SP1g: ONE-SHOT voice goes silent after last frame", "[slotplayer]")
 
     const auto ts = makeTS();
 
-    // Premier bloc : trigger + N frames → consomme tout le PCM
+    // Premier bloc : trigger + N frames -> consomme tout le PCM
     {
         const EngineEvent ev = makeTrigger(0);
         std::vector<float> out(static_cast<size_t>(N) * 2u, 0.f);
         sp.processBlock(ts, out.data(), N, &wrap(ev), 1);
     }
 
-    // Deuxième bloc : sans événement → sortie doit être zéro
+    // Deuxieme bloc : sans evenement -> sortie doit etre zero
     {
         std::vector<float> out(static_cast<size_t>(N) * 2u, 0.f);
         sp.processBlock(ts, out.data(), N, nullptr, 0);
@@ -287,13 +287,13 @@ TEST_CASE("T-SP1g: ONE-SHOT voice goes silent after last frame", "[slotplayer]")
     }
 }
 
-// ─── T-SP6 : spatialisation pan + Haas (M9 étape 6) ──────────────────────────
+// ─── T-SP6 : spatialisation pan + Haas (M9 etape 6) ──────────────────────────
 //
-// V1 (Sampler) : loi égal-power gL=cos(angle), gR=sin(angle),
-// angle = (pan+1)·π/4 ; Haas appliqué au canal faible (retard width × 25 ms).
-// V2 : identité quand pan == 0 && width == 0 (transparence T-SP1).
+// V1 (Sampler) : loi egal-power gL=cos(angle), gR=sin(angle),
+// angle = (pan+1)·π/4 ; Haas applique au canal faible (retard width × 25 ms).
+// V2 : identite quand pan == 0 && width == 0 (transparence T-SP1).
 
-TEST_CASE("T-SP6a: pan +1 → tout à droite (égal-power, gL=0, gR=1)", "[slotplayer][spatial]") {
+TEST_CASE("T-SP6a: pan +1 -> tout a droite (egal-power, gL=0, gR=1)", "[slotplayer][spatial]") {
     const int N = 32;
     SlotPlayer sp;
     sp.prepareStretchers(1, 44100.f);
@@ -313,10 +313,10 @@ TEST_CASE("T-SP6a: pan +1 → tout à droite (égal-power, gL=0, gR=1)", "[slotp
     }
 }
 
-TEST_CASE("T-SP6b: Haas width 0.4 → droit retardé de 441 samples (25 ms/×1)", "[slotplayer][spatial]") {
+TEST_CASE("T-SP6b: Haas width 0.4 -> droit retarde de 441 samples (25 ms/×1)", "[slotplayer][spatial]") {
     const int delay = 441;   // int(0.4 × 0.025 × 44100)
     const int N = delay + 16;
-    const float v = 0.001f;  // == seuil → pas de micro-fade
+    const float v = 0.001f;  // == seuil -> pas de micro-fade
     const float gCentre = 0.70710678f;
 
     SlotPlayer sp;
@@ -331,7 +331,7 @@ TEST_CASE("T-SP6b: Haas width 0.4 → droit retardé de 441 samples (25 ms/×1)"
     sp.processBlock(ts, out.data(), N, &wrap(ev), 1);
 
     for (int f = 0; f < N; ++f) {
-        // Gauche jamais retardée : v × cos(π/4)
+        // Gauche jamais retardee : v × cos(π/4)
         REQUIRE(out[static_cast<size_t>(f) * 2u] == Catch::Approx(v * gCentre).margin(1e-6f));
         if (f < delay)
             REQUIRE(out[static_cast<size_t>(f) * 2u + 1u] == Catch::Approx(0.f).margin(1e-6f));
@@ -340,7 +340,7 @@ TEST_CASE("T-SP6b: Haas width 0.4 → droit retardé de 441 samples (25 ms/×1)"
     }
 }
 
-TEST_CASE("T-SP6c: setSpatial(0,0) → identité bit-exact", "[slotplayer][spatial]") {
+TEST_CASE("T-SP6c: setSpatial(0,0) -> identite bit-exact", "[slotplayer][spatial]") {
     const int N = 24;
     SlotPlayer sp;
     sp.prepareStretchers(1, 44100.f);
@@ -360,19 +360,19 @@ TEST_CASE("T-SP6c: setSpatial(0,0) → identité bit-exact", "[slotplayer][spati
     }
 }
 
-// ─── T-SP2 : correction sample rate 44.1 kHz → 48 kHz ───────────────────────
+// ─── T-SP2 : correction sample rate 44.1 kHz -> 48 kHz ───────────────────────
 //
-// VERROU DE RÉGRESSION — bug découvert lors de la migration V2 :
+// VERROU DE REGRESSION - bug decouvert lors de la migration V2 :
 // renderVoice faisait ++readPos (entier) par frame output, sans tenir compte
-// du SR du sample. Conséquence : sample 44100 Hz joué sur device 48000 Hz
-// = ×48000/44100 ≈ ×1.088 de vitesse → +1.47 demi-tons perceptibles.
+// du SR du sample. Consequence : sample 44100 Hz joue sur device 48000 Hz
+// = ×48000/44100 ≈ ×1.088 de vitesse -> +1.47 demi-tons perceptibles.
 //
-// Invariant mathématique (441 × 160/147 = 480 exact) :
-//   441 PCM frames @44100 Hz doivent s'épuiser en exactement 480 output frames
-//   @48000 Hz — ni plus tôt (coupé trop tôt = ancienne régression), ni plus tard.
+// Invariant mathematique (441 × 160/147 = 480 exact) :
+//   441 PCM frames @44100 Hz doivent s'epuiser en exactement 480 output frames
+//   @48000 Hz - ni plus tot (coupe trop tot = ancienne regression), ni plus tard.
 //
-TEST_CASE("T-SP2: SR 44.1→48 kHz correction — pitch-correct duration", "[slotplayer][sr]") {
-    // PCM constant @44100 Hz, valeur == kFadeThreshold → micro-fade désactivé.
+TEST_CASE("T-SP2: SR 44.1->48 kHz correction - pitch-correct duration", "[slotplayer][sr]") {
+    // PCM constant @44100 Hz, valeur == kFadeThreshold -> micro-fade desactive.
     static constexpr int   kPcmFrames   = 441;   // ≡ 0.01 s @44100 Hz
     static constexpr int   kOut48k      = 480;   // 441 × 48000/44100 = 480 (exact)
     static constexpr float kVal         = 0.001f;
@@ -388,7 +388,7 @@ TEST_CASE("T-SP2: SR 44.1→48 kHz correction — pitch-correct duration", "[slo
 
     const TransportState ts = makeTS();
 
-    // ── Section A : device 48 kHz — PCM épuisé en exactement 480 frames ──────
+    // ── Section A : device 48 kHz - PCM epuise en exactement 480 frames ──────
     SECTION("device 48 kHz: PCM exhausted after 480 output frames") {
         SlotPlayer sp;
         sp.prepareStretchers(1, 48000.f);
@@ -398,20 +398,20 @@ TEST_CASE("T-SP2: SR 44.1→48 kHz correction — pitch-correct duration", "[slo
         const EngineEvent ev = makeTrigger(0);
         sp.processBlock(ts, out.data(), kOut48k, &wrap(ev), 1);
 
-        // Le PCM doit être entièrement consommé : voix inactive.
+        // Le PCM doit etre entierement consomme : voix inactive.
         REQUIRE_FALSE(sp.isVoiceActive(0));
 
-        // Les 440 premières frames doivent être non nulles
-        // (le PCM ne peut pas être épuisé avant la frame 479).
+        // Les 440 premieres frames doivent etre non nulles
+        // (le PCM ne peut pas etre epuise avant la frame 479).
         for (int f = 0; f < 440; ++f)
             REQUIRE(out[static_cast<size_t>(f) * 2u] > 0.f);
     }
 
-    // ── Section B : voix encore active à frame 441 (non coupée trop tôt) ─────
-    // C'est le verrou direct contre la régression :
-    // sans correction SR, renderVoice s'arrêtait à readPos==441 après 441 output
-    // frames. Avec correction, à frame 441 on n'a consommé que 441×(44100/48000)
-    // ≈ 405 PCM frames → voix toujours active.
+    // ── Section B : voix encore active a frame 441 (non coupee trop tot) ─────
+    // C'est le verrou direct contre la regression :
+    // sans correction SR, renderVoice s'arretait a readPos==441 apres 441 output
+    // frames. Avec correction, a frame 441 on n'a consomme que 441×(44100/48000)
+    // ≈ 405 PCM frames -> voix toujours active.
     SECTION("device 48 kHz: voice still active at output frame 441 (not cut early)") {
         SlotPlayer sp;
         sp.prepareStretchers(1, 48000.f);
@@ -421,12 +421,12 @@ TEST_CASE("T-SP2: SR 44.1→48 kHz correction — pitch-correct duration", "[slo
         const EngineEvent ev = makeTrigger(0);
         sp.processBlock(ts, out.data(), kPcmFrames, &wrap(ev), 1);
 
-        // 441 output frames @48 kHz → 441 × 0.91875 ≈ 405 PCM frames consommées.
-        // La voix NE DOIT PAS être éteinte ici (ce serait la régression).
+        // 441 output frames @48 kHz -> 441 × 0.91875 ≈ 405 PCM frames consommees.
+        // La voix NE DOIT PAS etre eteinte ici (ce serait la regression).
         REQUIRE(sp.isVoiceActive(0));
     }
 
-    // ── Section C : référence sans delta SR (device == sample SR) ────────────
+    // ── Section C : reference sans delta SR (device == sample SR) ────────────
     // Garantit que le chemin bypass (needsSR=false) reste bit-identical.
     SECTION("device 44.1 kHz (no SR delta): PCM exhausted after 441 output frames") {
         SlotPlayer sp;
@@ -438,7 +438,7 @@ TEST_CASE("T-SP2: SR 44.1→48 kHz correction — pitch-correct duration", "[slo
         sp.processBlock(ts, out.data(), kPcmFrames + 1, &wrap(ev), 1);
 
         REQUIRE_FALSE(sp.isVoiceActive(0));
-        // Frame 441 (index kPcmFrames) = silence : PCM épuisé au bon moment.
+        // Frame 441 (index kPcmFrames) = silence : PCM epuise au bon moment.
         REQUIRE(out[static_cast<size_t>(kPcmFrames) * 2u] == 0.f);
     }
 }

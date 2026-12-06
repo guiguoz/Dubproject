@@ -21,7 +21,7 @@ static TransportState makeTS(int64_t samplePos = 0, double bpm = 120.0,
     return ts;
 }
 
-// Crée une SceneData avec N slots actifs (fichiers "fileX.wav")
+// Cree une SceneData avec N slots actifs (fichiers "fileX.wav")
 static SceneData makeScene(int activeSlots, std::string namePrefix = "file") {
     SceneData sc;
     for (int i = 0; i < activeSlots && i < kMaxSlots; ++i) {
@@ -33,7 +33,7 @@ static SceneData makeScene(int activeSlots, std::string namePrefix = "file") {
     return sc;
 }
 
-// Compte les EngineEvents d'un type donné pour un slot donné
+// Compte les EngineEvents d'un type donne pour un slot donne
 static int countEvents(const EventScheduler& sched, EventType type, int slot) {
     int n = 0;
     for (int i = 0; i < sched.size(); ++i) {
@@ -44,7 +44,7 @@ static int countEvents(const EventScheduler& sched, EventType type, int slot) {
     return n;
 }
 
-// ─── T-TX1 : requestTransition → ARMED ───────────────────────────────────────
+// ─── T-TX1 : requestTransition -> ARMED ───────────────────────────────────────
 TEST_CASE("T-TX1: requestTransition moves state to Armed", "[transition]") {
     SceneStore store;
     store.setScene(0, makeScene(3));
@@ -62,7 +62,7 @@ TEST_CASE("T-TX1: requestTransition moves state to Armed", "[transition]") {
     REQUIRE(te.plan().toScene   == 1);
 }
 
-// ─── T-TX2 : slot KEEP → SlotAction::Keep ────────────────────────────────────
+// ─── T-TX2 : slot KEEP -> SlotAction::Keep ────────────────────────────────────
 TEST_CASE("T-TX2: identical slot yields SlotAction::Keep", "[transition]") {
     SceneData a, b;
     // Slot 0 : identique dans A et B
@@ -85,12 +85,12 @@ TEST_CASE("T-TX2: identical slot yields SlotAction::Keep", "[transition]") {
     REQUIRE(te.plan().slotActions[0] == SlotAction::Keep);
 }
 
-// ─── T-TX3 : slot absent dans B → SlotAction::Exit ───────────────────────────
+// ─── T-TX3 : slot absent dans B -> SlotAction::Exit ───────────────────────────
 TEST_CASE("T-TX3: slot absent in B yields SlotAction::Exit", "[transition]") {
     SceneData a, b;
     a.slots[2].active   = true;
     a.slots[2].filePath = "snare.wav";
-    // b.slots[2] non actif (défaut : active = false)
+    // b.slots[2] non actif (defaut : active = false)
 
     SceneStore store;
     store.setScene(0, a);
@@ -102,7 +102,7 @@ TEST_CASE("T-TX3: slot absent in B yields SlotAction::Exit", "[transition]") {
     REQUIRE(te.plan().slotActions[2] == SlotAction::Exit);
 }
 
-// ─── T-TX4 : slot différent → SlotAction::Replace ────────────────────────────
+// ─── T-TX4 : slot different -> SlotAction::Replace ────────────────────────────
 TEST_CASE("T-TX4: different file in both scenes yields SlotAction::Replace", "[transition]") {
     SceneData a, b;
     a.slots[1].active   = true;
@@ -121,17 +121,17 @@ TEST_CASE("T-TX4: different file in both scenes yields SlotAction::Replace", "[t
     REQUIRE(te.plan().slotActions[1] == SlotAction::Replace);
 }
 
-// ─── T-TX5 : calme → musical → TransitionType::Build ─────────────────────────
+// ─── T-TX5 : calme -> musical -> TransitionType::Build ─────────────────────────
 TEST_CASE("T-TX5: calm-to-dense yields Build", "[transition]") {
-    // Calme : < 0.3 × kMaxSlots = < 2.7 slots actifs → 2
+    // Calme : < 0.3 × kMaxSlots = < 2.7 slots actifs -> 2
     SceneData from = makeScene(2);
-    // Musical : >= 0.3 × kMaxSlots = >= 2.7 → 3+
+    // Musical : >= 0.3 × kMaxSlots = >= 2.7 -> 3+
     SceneData to   = makeScene(5);
 
     REQUIRE(TransitionEngine::chooseType(from, to) == TransitionType::Build);
 }
 
-// ─── T-TX6 : musical → calme → TransitionType::Breakdown ────────────────────
+// ─── T-TX6 : musical -> calme -> TransitionType::Breakdown ────────────────────
 TEST_CASE("T-TX6: dense-to-calm yields Breakdown", "[transition]") {
     SceneData from = makeScene(5);
     SceneData to   = makeScene(2);
@@ -139,14 +139,14 @@ TEST_CASE("T-TX6: dense-to-calm yields Breakdown", "[transition]") {
     REQUIRE(TransitionEngine::chooseType(from, to) == TransitionType::Breakdown);
 }
 
-// ─── T-TX7 : ARMED → franchissement frontière → Executing ───────────────────
+// ─── T-TX7 : ARMED -> franchissement frontiere -> Executing ───────────────────
 TEST_CASE("T-TX7: processBlock past boundary moves to Executing", "[transition]") {
     SceneStore store;
     store.setScene(0, makeScene(3));
     store.setScene(1, makeScene(3));
 
     TransitionEngine te;
-    // Transport au step 0 → frontière dans 16 steps
+    // Transport au step 0 -> frontiere dans 16 steps
     const auto ts0 = makeTS(0);
     te.requestTransition(0, 1, store, ts0);
     REQUIRE(te.state() == TransitionEngine::State::Armed);
@@ -155,27 +155,27 @@ TEST_CASE("T-TX7: processBlock past boundary moves to Executing", "[transition]"
 
     EventScheduler sched;
 
-    // Bloc avant la frontière → toujours Armed
+    // Bloc avant la frontiere -> toujours Armed
     const auto tsBefore = makeTS(boundary - 1024);
     te.processBlock(tsBefore, sched);
     REQUIRE(te.state() == TransitionEngine::State::Armed);
 
-    // Bloc à la frontière → Executing
+    // Bloc a la frontiere -> Executing
     const auto tsAt = makeTS(boundary);
     te.processBlock(tsAt, sched);
     REQUIRE(te.state() == TransitionEngine::State::Executing);
 }
 
-// ─── T-TX8 : slot KEEP → aucun EngineEvent pour ce slot ─────────────────────
+// ─── T-TX8 : slot KEEP -> aucun EngineEvent pour ce slot ─────────────────────
 TEST_CASE("T-TX8: Keep slot generates no EngineEvent", "[transition]") {
     SceneData a, b;
-    // Slot 0 identique → KEEP
+    // Slot 0 identique -> KEEP
     a.slots[0].active   = true;
     a.slots[0].filePath = "kick.wav";
     a.slots[0].mode     = PlayMode::LoopSync;
     b.slots[0]          = a.slots[0];
 
-    // Slot 1 : absent dans B → EXIT (pour avoir au moins un event)
+    // Slot 1 : absent dans B -> EXIT (pour avoir au moins un event)
     a.slots[1].active   = true;
     a.slots[1].filePath = "snare.wav";
 
@@ -201,18 +201,18 @@ TEST_CASE("T-TX8: Keep slot generates no EngineEvent", "[transition]") {
     REQUIRE(countEvents(sched, EventType::GainRamp, 1) >= 1);
 }
 
-// ─── T-TX9 : slot KEEP en LOOP SYNC → phase dérivée continue ────────────────
-// Null-test : un SlotPlayer en LoopSync non interrompu produit la même sortie
-// qu'une transition KEEP sans aucun EngineEvent généré.
-// On vérifie ici que compilePlan ne pousse AUCUN event pour le slot KEEP,
-// garantissant que la position dérivée n'est pas réinitialisée.
-TEST_CASE("T-TX9: Keep LoopSync slot — phase continuity (no events)", "[transition]") {
+// ─── T-TX9 : slot KEEP en LOOP SYNC -> phase derivee continue ────────────────
+// Null-test : un SlotPlayer en LoopSync non interrompu produit la meme sortie
+// qu'une transition KEEP sans aucun EngineEvent genere.
+// On verifie ici que compilePlan ne pousse AUCUN event pour le slot KEEP,
+// garantissant que la position derivee n'est pas reinitialisee.
+TEST_CASE("T-TX9: Keep LoopSync slot - phase continuity (no events)", "[transition]") {
     SceneData a, b;
     a.slots[0].active    = true;
     a.slots[0].filePath  = "loop.wav";
     a.slots[0].mode      = PlayMode::LoopSync;
     a.slots[0].loopBeats = 8;
-    b.slots[0]           = a.slots[0];   // identique → KEEP
+    b.slots[0]           = a.slots[0];   // identique -> KEEP
 
     SceneStore store;
     store.setScene(0, a);
@@ -225,7 +225,7 @@ TEST_CASE("T-TX9: Keep LoopSync slot — phase continuity (no events)", "[transi
     EventScheduler sched;
     te.processBlock(makeTS(boundary), sched);
 
-    // Vérification : zéro event pour le slot 0 (KEEP LoopSync)
+    // Verification : zero event pour le slot 0 (KEEP LoopSync)
     int eventsForSlot0 = 0;
     for (int i = 0; i < sched.size(); ++i)
         if (static_cast<int>(sched.at(i).slot) == 0)
@@ -233,7 +233,7 @@ TEST_CASE("T-TX9: Keep LoopSync slot — phase continuity (no events)", "[transi
 
     REQUIRE(eventsForSlot0 == 0);
 
-    // Plan bien formé
+    // Plan bien forme
     REQUIRE(te.plan().slotActions[0] == SlotAction::Keep);
 }
 
@@ -258,13 +258,13 @@ TEST_CASE("T-TX-extra2: sceneDensity calculation", "[transition]") {
     REQUIRE(d == Catch::Approx(3.0f / 9.0f).margin(0.001f));
 }
 
-TEST_CASE("T-TX-extra3: Musical→Musical yields Smooth", "[transition]") {
+TEST_CASE("T-TX-extra3: Musical->Musical yields Smooth", "[transition]") {
     SceneData from = makeScene(5);
     SceneData to   = makeScene(7);
     REQUIRE(TransitionEngine::chooseType(from, to) == TransitionType::Smooth);
 }
 
-TEST_CASE("T-TX-extra4: Calm→Calm yields Smooth", "[transition]") {
+TEST_CASE("T-TX-extra4: Calm->Calm yields Smooth", "[transition]") {
     SceneData from = makeScene(1);   // 1/9 < 0.3
     SceneData to   = makeScene(2);   // 2/9 < 0.3
     REQUIRE(TransitionEngine::chooseType(from, to) == TransitionType::Smooth);

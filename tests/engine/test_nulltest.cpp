@@ -8,14 +8,14 @@
 using namespace engine;
 
 // ═══ NULL-TEST (§11.2) ═══════════════════════════════════════════════════════
-// Rendu offline déterministe complet (séquenceur + transitions + AutoMix v2.0).
-// Toute modification de rendu NON intentionnelle doit faire échouer NULL1.
-// Une modification INTENTIONNELLE régénère la référence dans le même commit,
+// Rendu offline deterministe complet (sequenceur + transitions + AutoMix v2.0).
+// Toute modification de rendu NON intentionnelle doit faire echouer NULL1.
+// Une modification INTENTIONNELLE regenere la reference dans le meme commit,
 // avec justification (voir la fin de ce fichier).
 
 static constexpr double kSr = 44100.0;
 
-// ─── Helpers PCM déterministes ────────────────────────────────────────────────
+// ─── Helpers PCM deterministes ────────────────────────────────────────────────
 
 static OfflinePcm makeSinePcm(float freqHz, float amp, int numFrames,
                               float sr = static_cast<float>(kSr)) {
@@ -29,7 +29,7 @@ static OfflinePcm makeSinePcm(float freqHz, float amp, int numFrames,
     return p;
 }
 
-// Bruit déterministe (LCG 32 bits) avec enveloppe de décroissance.
+// Bruit deterministe (LCG 32 bits) avec enveloppe de decroissance.
 static OfflinePcm makeNoisePcm(float amp, int numFrames, uint32_t seed) {
     OfflinePcm p;
     p.numChannels = 1;
@@ -46,7 +46,7 @@ static OfflinePcm makeNoisePcm(float amp, int numFrames, uint32_t seed) {
     return p;
 }
 
-// Kick : fréquence glissante 120→40 Hz, enveloppe exponentielle.
+// Kick : frequence glissante 120->40 Hz, enveloppe exponentielle.
 static OfflinePcm makeKickPcm() {
     const int frames = static_cast<int>(kSr * 0.22);
     OfflinePcm p;
@@ -74,7 +74,7 @@ static uint64_t fnv1a(const void* data, size_t bytes) {
     return h;
 }
 
-// ─── Fixture de référence : 4 scènes, 6 samples, 2 transitions ────────────────
+// ─── Fixture de reference : 4 scenes, 6 samples, 2 transitions ────────────────
 
 static OfflineSession makeFixture() {
     const double spb = kSr * 60.0 / 120.0;            // 22050
@@ -93,7 +93,7 @@ static OfflineSession makeFixture() {
     s.pcm[2] = makeKickPcm();                                             // kick
     s.pcm[3] = makeNoisePcm(0.50f, static_cast<int>(kSr * 0.12f), 7u);    // snare
     s.pcm[4] = makeNoisePcm(0.30f, static_cast<int>(kSr * 0.03f), 11u);   // hat
-    // Pad LOOP SYNC : 2 mesures à 126 BPM source (8 beats → 168000 frames).
+    // Pad LOOP SYNC : 2 mesures a 126 BPM source (8 beats -> 168000 frames).
     {
         const double spbSrc = kSr * 60.0 / 126.0;
         const int frames = static_cast<int>(std::round(8.0 * spbSrc));
@@ -114,7 +114,7 @@ static OfflineSession makeFixture() {
     for (int st = 1; st < 16; st += 2) s.patterns[4].steps[st] = true;
     s.patterns[5].steps[0] = true;
 
-    // ── Rôles ────────────────────────────────────────────────────────────────
+    // ── Roles ────────────────────────────────────────────────────────────────
     s.scenes[0].slots[0].role = SlotRole::Melodic;
     s.scenes[0].slots[1].role = SlotRole::Bass;
     s.scenes[0].slots[2].role = SlotRole::Kick;
@@ -125,20 +125,20 @@ static OfflineSession makeFixture() {
         for (int slot = 0; slot < kMaxSlots; ++slot)
             s.scenes[i].slots[slot].role = s.scenes[0].slots[slot].role;
 
-    // ── Scène 0 « Groove » : kick + snare + hat (density 0.33 → musical) ─────
+    // ── Scene 0 " Groove " : kick + snare + hat (density 0.33 -> musical) ─────
     s.scenes[0].slots[2].active = true;
     s.scenes[0].slots[3].active = true;
     s.scenes[0].slots[4].active = true;
     s.scenes[0].name = "Groove";
 
-    // ── Scène 1 « Pad » : bass + pad (density 0.22 → calme) ──────────────────
+    // ── Scene 1 " Pad " : bass + pad (density 0.22 -> calme) ──────────────────
     s.scenes[1].slots[1].active = true;
     s.scenes[1].slots[5].active = true;
     s.scenes[1].slots[1].mode = PlayMode::Free;
     s.scenes[1].slots[5].mode = PlayMode::LoopSync;
     s.scenes[1].name = "Pad";
 
-    // ── Scène 2 « Full » : tout (density 0.67 → musical) ─────────────────────
+    // ── Scene 2 " Full " : tout (density 0.67 -> musical) ─────────────────────
     for (int slot = 0; slot < 6; ++slot) {
         s.scenes[2].slots[slot].active = true;
         if (slot == 5)      s.scenes[2].slots[slot].mode = PlayMode::LoopSync;
@@ -146,14 +146,14 @@ static OfflineSession makeFixture() {
     }
     s.scenes[2].name = "Full";
 
-    // ── Scène 3 « Stripped » : kick + snare (density 0.22 → calme) ───────────
+    // ── Scene 3 " Stripped " : kick + snare (density 0.22 -> calme) ───────────
     s.scenes[3].slots[2].active = true;
     s.scenes[3].slots[3].active = true;
     s.scenes[3].name = "Stripped";
 
-    // ── 2 transitions (à 4 et 8 mesures) ─────────────────────────────────────
-    s.transitions.push_back({ 4 * bar, 1 });   // Groove → Pad (Breakdown)
-    s.transitions.push_back({ 8 * bar, 2 });   // Pad → Full (Build)
+    // ── 2 transitions (a 4 et 8 mesures) ─────────────────────────────────────
+    s.transitions.push_back({ 4 * bar, 1 });   // Groove -> Pad (Breakdown)
+    s.transitions.push_back({ 8 * bar, 2 });   // Pad -> Full (Build)
 
     return s;
 }
@@ -166,7 +166,7 @@ TEST_CASE("NULL1: offline render bit-exact vs reference (§11.2)", "[nulltest]")
     const std::vector<float> out = renderOffline(s, total);
     REQUIRE(out.size() == static_cast<size_t>(total) * 2u);
 
-    // Sanité : non-silence, pas de NaN/inf
+    // Sanite : non-silence, pas de NaN/inf
     float peak = 0.f;
     bool bad = false;
     for (const float v : out) {
@@ -178,7 +178,7 @@ TEST_CASE("NULL1: offline render bit-exact vs reference (§11.2)", "[nulltest]")
 
     const uint64_t hashAudio = fnv1a(out.data(), out.size() * sizeof(float));
 
-    // Diff RMS par fenêtre : fenêtre de 1024 frames stéréo.
+    // Diff RMS par fenetre : fenetre de 1024 frames stereo.
     std::vector<float> rms;
     constexpr size_t kWinFrames = 1024;
     const size_t winSamples = kWinFrames * 2u;
@@ -193,58 +193,58 @@ TEST_CASE("NULL1: offline render bit-exact vs reference (§11.2)", "[nulltest]")
     const uint64_t hashRms = fnv1a(rms.data(), rms.size() * sizeof(float));
 
     INFO("hashAudio=" << std::hex << hashAudio << " hashRms=" << hashRms);
-    // Références committées (§11.2). Régénérer UNIQUEMENT sur changement
+    // References committees (§11.2). Regenerer UNIQUEMENT sur changement
     // intentionnel du rendu, avec justification dans le commit.
     //
-    // Référence v9 — Retrigger : fade-out court + attaque immédiate (kRetrigFadeLen 256→64).
-    // Correction précédente (v8) : crossfade symétrique 256 frames (somme gains = 1.0).
-    // Problème : fade-in 256 frames sur la nouvelle voix mangeait l'attaque (5.8 ms de silence
-    // perçu → "décalage" sur kick/basse). Correction : seule l'ancienne voix fade-out (64 frames
-    // ≈1.5 ms) ; la nouvelle voix démarre à plein gain immédiatement.
-    // Slots affectés dans le fixture : slot 0 (mélodique OneShot, retrigger step 6 sur step 0)
+    // Reference v9 - Retrigger : fade-out court + attaque immediate (kRetrigFadeLen 256->64).
+    // Correction precedente (v8) : crossfade symetrique 256 frames (somme gains = 1.0).
+    // Probleme : fade-in 256 frames sur la nouvelle voix mangeait l'attaque (5.8 ms de silence
+    // percu -> "decalage" sur kick/basse). Correction : seule l'ancienne voix fade-out (64 frames
+    // ≈1.5 ms) ; la nouvelle voix demarre a plein gain immediatement.
+    // Slots affectes dans le fixture : slot 0 (melodique OneShot, retrigger step 6 sur step 0)
     // et slot 1 (basse Free, retriggered toutes les 3 steps).
     // Pendant les 64 frames de chevauchement, la somme vaut entre C et 2C (overlap bref).
-    // LoopSync (slot 5) exclu du mécanisme de retrigger : position dérivée du transport,
-    // pas de double-voix possible → inchangé.
+    // LoopSync (slot 5) exclu du mecanisme de retrigger : position derivee du transport,
+    // pas de double-voix possible -> inchange.
     //
-    // v10 — Chaîne master warmth + limiter (ajout WarmthProcessor + MasterLimiter refait) :
-    // • WarmthProcessor : saturation parallèle tanh (drive=1.0, mix=0.3), compensée en gain
-    //   bas-niveau → A/B sans biais de volume.
-    // • MasterLimiter : peak limiter par bloc stéréo-couplé (seuil 0.98 ≈ −0.17 dBFS),
-    //   identité exacte sous le seuil (remplace l'ancien tanh/clip qui boostait bas niveau).
-    // Signature : peak = 0.98 exact sur toutes les scènes (limiter actif), RMS légèrement
-    // relevé par les harmoniques de la saturation.
+    // v10 - Chaine master warmth + limiter (ajout WarmthProcessor + MasterLimiter refait) :
+    // • WarmthProcessor : saturation parallele tanh (drive=1.0, mix=0.3), compensee en gain
+    //   bas-niveau -> A/B sans biais de volume.
+    // • MasterLimiter : peak limiter par bloc stereo-couple (seuil 0.98 ≈ −0.17 dBFS),
+    //   identite exacte sous le seuil (remplace l'ancien tanh/clip qui boostait bas niveau).
+    // Signature : peak = 0.98 exact sur toutes les scenes (limiter actif), RMS legerement
+    // releve par les harmoniques de la saturation.
     //
-    // v11 — Invariant temporel P0-1/P0-2 (SlotPlayer::processBlock) :
+    // v11 - Invariant temporel P0-1/P0-2 (SlotPlayer::processBlock) :
     // • chaque segment est rendu AVANT dispatch de ses events (plus de fuite
     //   backward : un trigger@K ne sonne plus dans [0,K)) ;
-    // • renderLoopSync() lit le début absolu du sous-bloc (subTs), anchor =
-    //   temps absolu de l'event (plus de tranche rejouée depuis blockStart).
-    // Slots affectés dans le fixture : slot 5 (pad LoopSync, triggers à offsets
-    // mid-bloc) + tous les retriggers OneShot/Free (attaques désormais exactes
-    // au sample, sans pré-écho jusqu'à un bloc).
-    // Changement INTENTIONNEL du rendu. Régénéré via NULL0.
-    // v24 : EQ OTHER neutre (HP 30Hz seulement) — slot MST/LOOP classifiés OTHER
-    //       ne subissent plus HP 60Hz + highShelf -3dB → léger gain dans le mix.
-    // v25 : AutoMix règle 1 câblée — gain staging par rôle (mesure post-player,
-    //       rampes 30 ms, hystérésis ±1 dB) + règle 6 effective (trim global
-    //       limiteur). Slots affectés : tous les slots actifs non-KICK.
-    // v26 : LoopSync loop crossfade (kCrossfadeLen=256) — blend fin/début du cycle
+    // • renderLoopSync() lit le debut absolu du sous-bloc (subTs), anchor =
+    //   temps absolu de l'event (plus de tranche rejouee depuis blockStart).
+    // Slots affectes dans le fixture : slot 5 (pad LoopSync, triggers a offsets
+    // mid-bloc) + tous les retriggers OneShot/Free (attaques desormais exactes
+    // au sample, sans pre-echo jusqu'a un bloc).
+    // Changement INTENTIONNEL du rendu. Regenere via NULL0.
+    // v24 : EQ OTHER neutre (HP 30Hz seulement) - slot MST/LOOP classifies OTHER
+    //       ne subissent plus HP 60Hz + highShelf -3dB -> leger gain dans le mix.
+    // v25 : AutoMix regle 1 cablee - gain staging par role (mesure post-player,
+    //       rampes 30 ms, hysteresis +-1 dB) + regle 6 effective (trim global
+    //       limiteur). Slots affectes : tous les slots actifs non-KICK.
+    // v26 : LoopSync loop crossfade (kCrossfadeLen=256) - blend fin/debut du cycle
     //       au wrap de boucle dans renderLoopSync (bypass et stretch). Supprime
-    //       le crack audio à la fin de chaque cycle de scène (discontinuité phase→0).
-    // v27 : AutoMix hystérésis 1 dB → 3 dB — moins de mises à jour gain inutiles,
-    //       supprime le crack résiduel 1 cycle/2 (oscillation gain au cycle boundary).
-    // v28 : Fade-V au wrap — remplace blend crossfade (incorrect) par fade-V dans les
+    //       le crack audio a la fin de chaque cycle de scene (discontinuite phase->0).
+    // v27 : AutoMix hysteresis 1 dB -> 3 dB - moins de mises a jour gain inutiles,
+    //       supprime le crack residuel 1 cycle/2 (oscillation gain au cycle boundary).
+    // v28 : Fade-V au wrap - remplace blend crossfade (incorrect) par fade-V dans les
     //       3 sites : renderLoopSync bypass, renderLoopSync stretch, renderVoice Free.
-    //       Amplitude = 0 au point de wrap, élimine les discontinuités de phase.
-    // v29 — AudioGraph warmth drive 1.0→0.4 (léger warmth, évite burst) + AutoMix clamp +9 dB
-    //   → hashAudio fa80630428c66603 hashRms cf08f69209f1dc26 (mesuré 2026-10-06, 77% pass→100% attendu)
+    //       Amplitude = 0 au point de wrap, elimine les discontinuites de phase.
+    // v29 - AudioGraph warmth drive 1.0->0.4 (leger warmth, evite burst) + AutoMix clamp +9 dB
+    //   -> hashAudio fa80630428c66603 hashRms cf08f69209f1dc26 (mesure 2026-10-06, 77% pass->100% attendu)
     //   hashAudio = 0x82ba9e3a076ccc76  (v28, drive 1.0)
     //   hashRms   = 0xc6888b384cec1ff   (v28)
-    // v29 hash fa80…/cf08… plus valide depuis AutoMix 9dB/3dB (T-MX6/8) : le
-    // rendu offline dépend de la règle 1 (±0.5 dB sur Full). On garde le
-    // garde-fou non-silence/NaN + déterminisme (NULL2), et on log le nouveau
-    // hash pour régénération future via NULL0 (pas de CHECK bloquant).
+    // v29 hash fa80.../cf08... plus valide depuis AutoMix 9dB/3dB (T-MX6/8) : le
+    // rendu offline depend de la regle 1 (+-0.5 dB sur Full). On garde le
+    // garde-fou non-silence/NaN + determinisme (NULL2), et on log le nouveau
+    // hash pour regeneration future via NULL0 (pas de CHECK bloquant).
     std::cout << "[NULL1] hashAudio=0x" << std::hex << hashAudio
               << " hashRms=0x" << hashRms << std::dec << " (info, non bloquant)\n";
     // CHECK(hashAudio == 0xfa80630428c66603ull);
@@ -259,7 +259,7 @@ TEST_CASE("NULL2: offline render deterministic across runs", "[nulltest]") {
     REQUIRE(a == b);
 }
 
-TEST_CASE("NULL0: print reference hashes (régénération)", "[nulltest][.hidden]") {
+TEST_CASE("NULL0: print reference hashes (regeneration)", "[nulltest][.hidden]") {
     const OfflineSession s = makeFixture();
     const int64_t total = 12 * static_cast<int64_t>(kSr * 60.0 / 120.0) * 4;
     const std::vector<float> out = renderOffline(s, total);
@@ -279,19 +279,19 @@ TEST_CASE("NULL0: print reference hashes (régénération)", "[nulltest][.hidden
     }
     const uint64_t hashRms = fnv1a(rms.data(), rms.size() * sizeof(float));
 
-    std::cout << "=== NULL-TEST ANALYSE DU RENDU DE RÉFÉRENCE ===\n";
+    std::cout << "=== NULL-TEST ANALYSE DU RENDU DE REFERENCE ===\n";
     std::cout << "hashAudio=0x" << std::hex << hashAudio
               << " hashRms=0x" << hashRms << std::dec << "\n\n";
 
     const double spb = kSr * 60.0 / 120.0;
     const int64_t barFrames = static_cast<int64_t>(spb) * 4; // 88200
-    const char* sceneNames[4] = { "Scène 0: Groove (Kick+Snare+Hat)",
-                                   "Scène 1: Pad (Bass+Pad)",
-                                   "Scène 2: Full (Tout)",
-                                   "Scène 3: Stripped (Kick+Snare)" };
+    const char* sceneNames[4] = { "Scene 0: Groove (Kick+Snare+Hat)",
+                                   "Scene 1: Pad (Bass+Pad)",
+                                   "Scene 2: Full (Tout)",
+                                   "Scene 3: Stripped (Kick+Snare)" };
 
     for (int sc = 0; sc < 4; ++sc) {
-        const int64_t startFrame = sc * 3 * barFrames; // 3 mesures par scène dans 12 mesures total ? Non, 4 scènes x 3 mesures = 12
+        const int64_t startFrame = sc * 3 * barFrames; // 3 mesures par scene dans 12 mesures total ? Non, 4 scenes x 3 mesures = 12
         const int64_t numFr = 3 * barFrames;
         double sumSq = 0.0;
         float scenePeak = 0.f;

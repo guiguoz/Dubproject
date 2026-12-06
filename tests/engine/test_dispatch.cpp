@@ -35,9 +35,9 @@ static EventWithOffset makeEvent(int32_t offset, EventType type, int slot) {
     return { offset, ev };
 }
 
-// ─── T-C3a : deux triggers à offsets différents → deux voix actives ─────────
-// Vérifie que le dispatch temporel fonctionne : un trigger à l'offset 0 et un
-// trigger à l'offset 256 dans un bloc de 512 déclenchent deux voix distinctes.
+// ─── T-C3a : deux triggers a offsets differents -> deux voix actives ─────────
+// Verifie que le dispatch temporel fonctionne : un trigger a l'offset 0 et un
+// trigger a l'offset 256 dans un bloc de 512 declenchent deux voix distinctes.
 TEST_CASE("T-C3a: two triggers at different offsets activate two voices", "[slotplayer][dispatch]") {
     constexpr int N = 512;
     SlotPlayer sp;
@@ -49,7 +49,7 @@ TEST_CASE("T-C3a: two triggers at different offsets activate two voices", "[slot
     ts.blockStart = 0;
     ts.samplePos  = N;
 
-    // Trigger à offset 0 (début du bloc) et offset 256 (milieu)
+    // Trigger a offset 0 (debut du bloc) et offset 256 (milieu)
     EventWithOffset events[2] = {
         makeEvent(0,   EventType::Trigger, 0),
         makeEvent(256, EventType::Trigger, 0)
@@ -58,10 +58,10 @@ TEST_CASE("T-C3a: two triggers at different offsets activate two voices", "[slot
     std::vector<float> out(static_cast<size_t>(N) * 2, 0.f);
     sp.processBlock(ts, out.data(), N, events, 2);
 
-    // Les deux voix doivent être actives (2 triggers sur le même slot)
+    // Les deux voix doivent etre actives (2 triggers sur le meme slot)
     REQUIRE(sp.isVoiceActive(0));
 
-    // Le signal doit devenir non nul après le micro-fade (kFadeLen=16 samples)
+    // Le signal doit devenir non nul apres le micro-fade (kFadeLen=16 samples)
     bool nonZeroEarly = false;
     for (int i = 20; i < 100; ++i) {
         if (out[static_cast<size_t>(i) * 2] != 0.f) {
@@ -71,9 +71,9 @@ TEST_CASE("T-C3a: two triggers at different offsets activate two voices", "[slot
     }
     REQUIRE(nonZeroEarly);
 
-    // Le signal doit être non nul à l'offset 256 (2e trigger)
-    // Après le 2e trigger, une 2e voix commence → le signal ne devrait pas
-    // tomber à 0 entre les deux.
+    // Le signal doit etre non nul a l'offset 256 (2e trigger)
+    // Apres le 2e trigger, une 2e voix commence -> le signal ne devrait pas
+    // tomber a 0 entre les deux.
     bool anyNonZero256 = false;
     for (int i = 250; i < 260 && i < N; ++i) {
         if (out[static_cast<size_t>(i) * 2] != 0.f) {
@@ -84,8 +84,8 @@ TEST_CASE("T-C3a: two triggers at different offsets activate two voices", "[slot
     REQUIRE(anyNonZero256);
 }
 
-// ─── T-C3b : GainRamp à l'offset 100 n'est pas écrasé par un 2e au même bloc
-// Vérifie que deux GainRamps dans le même bloc s'appliquent dans l'ordre et
+// ─── T-C3b : GainRamp a l'offset 100 n'est pas ecrase par un 2e au meme bloc
+// Verifie que deux GainRamps dans le meme bloc s'appliquent dans l'ordre et
 // pas au sample 0.
 TEST_CASE("T-C3b: GainRamp at offset 100 is not overwritten by another in same block", "[slotplayer][dispatch]") {
     constexpr int N = 512;
@@ -98,16 +98,16 @@ TEST_CASE("T-C3b: GainRamp at offset 100 is not overwritten by another in same b
     ts.blockStart = 0;
     ts.samplePos  = N;
 
-    // Trigger au début
+    // Trigger au debut
     EventWithOffset events[2] = {
         makeEvent(0,   EventType::Trigger, 0),
-        { 100, EngineEvent{0, EventType::GainRamp, 0, 441.f, 0.0f} }  // fade-out à l'offset 100
+        { 100, EngineEvent{0, EventType::GainRamp, 0, 441.f, 0.0f} }  // fade-out a l'offset 100
     };
 
     std::vector<float> out(static_cast<size_t>(N) * 2, 0.f);
     sp.processBlock(ts, out.data(), N, events, 2);
 
-    // Le signal doit être non nul avant l'offset 100 (le fade n'a pas encore démarré)
+    // Le signal doit etre non nul avant l'offset 100 (le fade n'a pas encore demarre)
     bool nonZeroBefore100 = false;
     for (int i = 10; i < 50; ++i) {
         if (out[static_cast<size_t>(i) * 2] != 0.f) {
@@ -117,8 +117,8 @@ TEST_CASE("T-C3b: GainRamp at offset 100 is not overwritten by another in same b
     }
     REQUIRE(nonZeroBefore100);
 
-    // Après le fade-out (offset 100 + 441 samples), le signal doit être très faible
-    // ou nul (fade vers 0). On vérifie qu'il y a une différence de niveau.
+    // Apres le fade-out (offset 100 + 441 samples), le signal doit etre tres faible
+    // ou nul (fade vers 0). On verifie qu'il y a une difference de niveau.
     float peakBefore = 0.f;
     for (int i = 10; i < 50; ++i)
         peakBefore = std::max(peakBefore, std::abs(out[static_cast<size_t>(i) * 2]));
@@ -128,12 +128,12 @@ TEST_CASE("T-C3b: GainRamp at offset 100 is not overwritten by another in same b
     for (int i = fadeEnd; i < N; ++i)
         peakAfter = std::max(peakAfter, std::abs(out[static_cast<size_t>(i) * 2]));
 
-    // Le peak après le fade doit être inférieur au peak avant
+    // Le peak apres le fade doit etre inferieur au peak avant
     REQUIRE(peakAfter < peakBefore);
 }
 
-// ─── T-C3c : event à l'offset 0 et event nullptr (pas d'events) ────────────
-// Vérifie que processBlock avec nullptr fonctionne sans crash.
+// ─── T-C3c : event a l'offset 0 et event nullptr (pas d'events) ────────────
+// Verifie que processBlock avec nullptr fonctionne sans crash.
 TEST_CASE("T-C3c: processBlock with nullptr events", "[slotplayer][dispatch]") {
     constexpr int N = 256;
     SlotPlayer sp;
@@ -148,7 +148,7 @@ TEST_CASE("T-C3c: processBlock with nullptr events", "[slotplayer][dispatch]") {
     std::vector<float> out(static_cast<size_t>(N) * 2, 0.f);
     sp.processBlock(ts, out.data(), N, nullptr, 0);
 
-    // Pas de trigger → pas de signal
+    // Pas de trigger -> pas de signal
     for (int i = 0; i < N; ++i)
         REQUIRE(out[static_cast<size_t>(i) * 2] == 0.f);
 }

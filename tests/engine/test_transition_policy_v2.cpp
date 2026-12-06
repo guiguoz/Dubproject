@@ -38,7 +38,7 @@ static int64_t gainRampAt(const SceneTransitionPlan& plan, int slot) {
     return -1;
 }
 
-// RAII pour remettre le mode V1 après chaque test
+// RAII pour remettre le mode V1 apres chaque test
 struct V2Guard {
     V2Guard()  { TransitionPolicy::setPolicyMode(PolicyMode::V2); }
     ~V2Guard() { TransitionPolicy::setPolicyMode(PolicyMode::V1); }
@@ -62,10 +62,10 @@ TEST_CASE("T-POLICYV2-BUILD-ROLES: ENTER slots arrive selon leur role (Perc/Pad/
     TransitionPolicy::apply(plan, ctx);
 
     const int64_t beat = TransitionPolicy::samplesPerBeat(ctx);
-    REQUIRE(pcmFlipAt(plan, 2) == T + 1 * beat); // Perc → beat 1
-    REQUIRE(pcmFlipAt(plan, 3) == T + 2 * beat); // Pad  → beat 2
-    REQUIRE(pcmFlipAt(plan, 4) == T + 2 * beat); // Loop → beat 2
-    REQUIRE(pcmFlipAt(plan, 5) == T + 3 * beat); // Fx   → beat 3
+    REQUIRE(pcmFlipAt(plan, 2) == T + 1 * beat); // Perc -> beat 1
+    REQUIRE(pcmFlipAt(plan, 3) == T + 2 * beat); // Pad  -> beat 2
+    REQUIRE(pcmFlipAt(plan, 4) == T + 2 * beat); // Loop -> beat 2
+    REQUIRE(pcmFlipAt(plan, 5) == T + 3 * beat); // Fx   -> beat 3
 }
 
 // ── T-POLICYV2-BUILD-KICK0 ────────────────────────────────────────────────────
@@ -85,10 +85,10 @@ TEST_CASE("T-POLICYV2-BUILD-KICK0: Kick et Bass entrent au beat 0 (== T)",
     TransitionPolicy::apply(plan, ctx);
 
     const int64_t beat = TransitionPolicy::samplesPerBeat(ctx);
-    REQUIRE(pcmFlipAt(plan, 2) == T);               // Kick → beat 0
-    REQUIRE(pcmFlipAt(plan, 3) == T);               // Bass → beat 0
-    REQUIRE(pcmFlipAt(plan, 4) == T + 2 * beat);    // Pad  → beat 2
-    REQUIRE(pcmFlipAt(plan, 5) == T + 3 * beat);    // Fx   → beat 3
+    REQUIRE(pcmFlipAt(plan, 2) == T);               // Kick -> beat 0
+    REQUIRE(pcmFlipAt(plan, 3) == T);               // Bass -> beat 0
+    REQUIRE(pcmFlipAt(plan, 4) == T + 2 * beat);    // Pad  -> beat 2
+    REQUIRE(pcmFlipAt(plan, 5) == T + 3 * beat);    // Fx   -> beat 3
 }
 
 // ── T-POLICYV2-BREAKDOWN-ROLES ────────────────────────────────────────────────
@@ -108,13 +108,13 @@ TEST_CASE("T-POLICYV2-BREAKDOWN-ROLES: LEAVE slots quittent selon leur role (Fx/
     REQUIRE(TransitionPolicy::choose(plan) == PolicyType::Breakdown);
     TransitionPolicy::apply(plan, ctx);
 
-    // Option A (clamp cycle sortant intangible) : tous les LEAVE restent à T.
-    // L'étalement par rôle (Fx -3 beats, Pad -2, Perc -1) était avant la frontière
-    // → clampé. Les fades s'enchaînent immédiatement à T, pas avant.
-    REQUIRE(gainRampAt(plan, 2) == T); // Fx   → clamped to T
-    REQUIRE(gainRampAt(plan, 3) == T); // Pad  → clamped to T
-    REQUIRE(gainRampAt(plan, 4) == T); // Perc → clamped to T
-    REQUIRE(gainRampAt(plan, 5) == T); // Kick → T (inchangé)
+    // Option A (clamp cycle sortant intangible) : tous les LEAVE restent a T.
+    // L'etalement par role (Fx -3 beats, Pad -2, Perc -1) etait avant la frontiere
+    // -> clampe. Les fades s'enchainent immediatement a T, pas avant.
+    REQUIRE(gainRampAt(plan, 2) == T); // Fx   -> clamped to T
+    REQUIRE(gainRampAt(plan, 3) == T); // Pad  -> clamped to T
+    REQUIRE(gainRampAt(plan, 4) == T); // Perc -> clamped to T
+    REQUIRE(gainRampAt(plan, 5) == T); // Kick -> T (inchange)
 }
 
 // ── T-POLICYV2-BREAKDOWN-INVARIANT ───────────────────────────────────────────
@@ -150,11 +150,11 @@ TEST_CASE("T-POLICYV2-BREAKDOWN-INVARIANT: releaseAt == leaveAt + fadeSamples",
 }
 
 // ── T-POLICYV2-KEEP-ZERO ──────────────────────────────────────────────────────
-TEST_CASE("T-POLICYV2-KEEP-ZERO: V2 ne génère aucun event pour les slots KEEP",
+TEST_CASE("T-POLICYV2-KEEP-ZERO: V2 ne genere aucun event pour les slots KEEP",
           "[policy][v2]")
 {
     V2Guard v2;
-    // Scènes identiques → tout KEEP, DirectType, aucun event
+    // Scenes identiques -> tout KEEP, DirectType, aucun event
     SceneData sc = makeSceneV2({{"a.wav",SlotRole::Kick},{"b.wav",SlotRole::Bass}});
     SceneTransitionPlan plan; buildDirectPlan(sc, sc, 0, 1, 5000, 44100.0, plan);
     for (int s = 0; s < kMaxSlots; ++s)
@@ -185,7 +185,7 @@ TEST_CASE("T-POLICYV2-STRESS-ABA: 100x A->B->A sans crash ni event pour KEEP",
         SceneTransitionPlan p2; buildDirectPlan(b, a, 1, 0, T2, 44100.0, p2);
         TransitionPolicy::apply(p2, ctx);
 
-        // KEEP sacré : aucun event ne touche un slot Keep
+        // KEEP sacre : aucun event ne touche un slot Keep
         for (int i = 0; i < p1.numEvents; ++i)
             REQUIRE(p1.slots[p1.events[i].slot].action != SlotPlanAction::Keep);
         for (int i = 0; i < p2.numEvents; ++i)
@@ -203,11 +203,11 @@ TEST_CASE("T-POLICYV2-BLOCKSIZE-INDEP: PcmFlip atSample identique quel que soit 
                                   {"c.wav",SlotRole::Kick},{"d.wav",SlotRole::Pad},
                                   {"e.wav",SlotRole::Perc},{"f.wav",SlotRole::Fx}});
     const int64_t T = 10000;
-    // Plans construits avec SR différents, même PolicyContext → PcmFlip identiques
+    // Plans construits avec SR differents, meme PolicyContext -> PcmFlip identiques
     SceneTransitionPlan p1, p2;
     buildDirectPlan(from, to, 0, 1, T, 44100.0, p1);
     buildDirectPlan(from, to, 0, 1, T, 48000.0, p2);
-    PolicyContext ctx{44100.0, 120.0, 4, 4, T}; // SR de référence = 44100
+    PolicyContext ctx{44100.0, 120.0, 4, 4, T}; // SR de reference = 44100
 
     TransitionPolicy::apply(p1, ctx);
     TransitionPolicy::apply(p2, ctx);

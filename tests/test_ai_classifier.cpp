@@ -107,7 +107,7 @@ TEST_CASE("AiContentClassifier -- classify silence returns a valid class", "[ai_
     std::vector<float> silence(22050, 0.0f);
     // Must not throw and must return a valid enum value
     auto cls = clf.classify(silence, 44100.0);
-    // All enum values are 0–7; just check it compiles and runs
+    // All enum values are 0-7; just check it compiles and runs
     REQUIRE(static_cast<int>(cls) >= 0);
     REQUIRE(static_cast<int>(cls) <= 7);
 }
@@ -156,7 +156,7 @@ TEST_CASE("AiContentClassifier -- snare_000.wav classified as SNARE", "[ai_class
 
 TEST_CASE("AiContentClassifier -- classify resamples 22050 Hz input", "[ai_classifier]")
 {
-    // Feed a kick at 22050 Hz (half sample rate) — must not crash and must resample
+    // Feed a kick at 22050 Hz (half sample rate) - must not crash and must resample
     std::vector<float> samples;
     double sr = 44100.0;
     const std::string path = std::string(DATASET_DIR) + "/KICK/kick_000.wav";
@@ -176,7 +176,7 @@ TEST_CASE("AiContentClassifier -- classify resamples 22050 Hz input", "[ai_class
 
 TEST_CASE("AiContentClassifier -- skipped (ONNX Runtime not enabled)", "[ai_classifier]")
 {
-    SUCCEED("ONNX Runtime not available — test skipped");
+    SUCCEED("ONNX Runtime not available - test skipped");
 }
 
 #endif // SAXFX_HAS_ONNX

@@ -1,16 +1,16 @@
-// test_stopped_nav_play.cpp — Contrats pour activateSceneStopped (Play depuis STOP)
+// test_stopped_nav_play.cpp - Contrats pour activateSceneStopped (Play depuis STOP)
 //
-// Ces tests vérifient les invariants des sous-composants utilisés par
+// Ces tests verifient les invariants des sous-composants utilises par
 // EngineFacade::activateSceneStopped :
 //
-//   SNP-1 : SlotPlayer::clearSlot → isLoaded == false, getPcmFrames == 0
-//           Contrat : slot avec filePath vide dans SceneStore → clearSlot effectif.
+//   SNP-1 : SlotPlayer::clearSlot -> isLoaded == false, getPcmFrames == 0
+//           Contrat : slot avec filePath vide dans SceneStore -> clearSlot effectif.
 //
-//   SNP-2 : TransitionEngine::reset() sur état Armed → état Idle
+//   SNP-2 : TransitionEngine::reset() sur etat Armed -> etat Idle
 //           Contrat : activateSceneStopped annule toute transition STOP en cours.
 //
-//   SNP-3 : PatternBuffer::publish/readBuffer est cohérent
-//           Contrat : syncWritePatternsFromScene + flipPatternBuffer reflètent
+//   SNP-3 : PatternBuffer::publish/readBuffer est coherent
+//           Contrat : syncWritePatternsFromScene + flipPatternBuffer refletent
 //           correctement SceneDefinition[idx] dans le buffer audio.
 
 #include <catch2/catch_test_macros.hpp>
@@ -57,11 +57,11 @@ static TransportState makePlayingTS()
 
 // ─── SNP-1 ───────────────────────────────────────────────────────────────────
 //
-// Après clearSlot : isLoaded == false, les voix sont inactives.
-// Prouve que le chemin "filePath vide → clearSlot" dans activateSceneStopped
+// Apres clearSlot : isLoaded == false, les voix sont inactives.
+// Prouve que le chemin "filePath vide -> clearSlot" dans activateSceneStopped
 // bloque correctement tout nouveau trigger (gate = isLoaded).
-// Note : clearSlot ne détruit pas le buffer PCM (fade-out en cours possible),
-// donc getPcmFrames peut être non-nul — seul isLoaded fait foi.
+// Note : clearSlot ne detruit pas le buffer PCM (fade-out en cours possible),
+// donc getPcmFrames peut etre non-nul - seul isLoaded fait foi.
 //
 TEST_CASE("SNP-1: clearSlot sets isLoaded false and silences voices", "[stopped][nav]")
 {
@@ -74,19 +74,19 @@ TEST_CASE("SNP-1: clearSlot sets isLoaded false and silences voices", "[stopped]
 
     sp.clearSlot(0);
 
-    // isLoaded == false : le thread audio ne déclenchera plus de voix
+    // isLoaded == false : le thread audio ne declenchera plus de voix
     REQUIRE_FALSE(sp.isLoaded(0));
     // Les deux voix sont inactives
     REQUIRE(sp.getActiveVoiceCount(0) == 0);
-    // isVoiceActive reflète le même état
+    // isVoiceActive reflete le meme etat
     REQUIRE_FALSE(sp.isVoiceActive(0));
 }
 
 // ─── SNP-2 ───────────────────────────────────────────────────────────────────
 //
-// TransitionEngine Armed → reset() → Idle.
-// Prouve qu'activateSceneStopped annule bien une transition STOP déjà armée
-// (sinon processBlock l'exécuterait au démarrage du transport et écraserait
+// TransitionEngine Armed -> reset() -> Idle.
+// Prouve qu'activateSceneStopped annule bien une transition STOP deja armee
+// (sinon processBlock l'executerait au demarrage du transport et ecraserait
 // le slot avec des EngineEvents issus de l'ancienne transition).
 //
 TEST_CASE("SNP-2: TransitionEngine reset cancels Armed STOP transition", "[stopped][nav]")
@@ -115,7 +115,7 @@ TEST_CASE("SNP-2: TransitionEngine reset cancels Armed STOP transition", "[stopp
     te.reset();
 
     REQUIRE(te.state() == TransitionEngine::State::Idle);
-    // Vérifier que processBlock n'émettra plus d'events (state Idle → no-op)
+    // Verifier que processBlock n'emettra plus d'events (state Idle -> no-op)
     EventScheduler sched;
     te.processBlock(makePlayingTS(), sched);
     REQUIRE(sched.size() == 0);
@@ -123,9 +123,9 @@ TEST_CASE("SNP-2: TransitionEngine reset cancels Armed STOP transition", "[stopp
 
 // ─── SNP-3 ───────────────────────────────────────────────────────────────────
 //
-// PatternBuffer : write → publish → readBuffer retourne les steps écrits.
-// Prouve que le mécanisme triple-buffer utilisé par syncWritePatternsFromScene
-// + flipPatternBuffer reflète correctement SceneDefinition[idx].steps après
+// PatternBuffer : write -> publish -> readBuffer retourne les steps ecrits.
+// Prouve que le mecanisme triple-buffer utilise par syncWritePatternsFromScene
+// + flipPatternBuffer reflete correctement SceneDefinition[idx].steps apres
 // activateSceneStopped.
 //
 TEST_CASE("SNP-3: PatternBuffer reflects written steps after publish", "[stopped][nav]")
@@ -157,7 +157,7 @@ TEST_CASE("SNP-3: PatternBuffer reflects written steps after publish", "[stopped
     REQUIRE(r2->steps[7]   == true);
     REQUIRE(r2->steps[0]   == false);
 
-    // Vérifier que le track 1 (non modifié) reste au défaut
+    // Verifier que le track 1 (non modifie) reste au defaut
     const TrackPattern* r1 = buf.readBuffer(1);
     for (int s = 0; s < 16; ++s)
         REQUIRE(r1->steps[s] == false);
