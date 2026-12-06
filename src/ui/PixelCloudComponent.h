@@ -86,7 +86,8 @@ public:
 
     void resized() override {}
 
-private:
+    std::function<void()> onClick;
+    void mouseDown(const juce::MouseEvent&) override { if (onClick) onClick(); }
     //==========================================================================
     struct Particle
     {

@@ -156,7 +156,13 @@ MainComponent::MainComponent()
     addAndMakeVisible(sidebarPlayBtn_);
     addAndMakeVisible(sidebarTapBtn_);
     addAndMakeVisible(sidebarBpmLabel_);
+    sidebarMagicBtn_.setButtonText(juce::CharPointer_UTF8("\xe2\x9a\xa1 MAGIC"));
+    sidebarMagicBtn_.setClickingTogglesState(true);
+    sidebarMagicBtn_.onClick = [this] { triggerAI(); };
+    addAndMakeVisible(sidebarMagicBtn_);
     addAndMakeVisible(aiCloud_);
+    // Clic sur le nuage -> aussi MAGIC (raccourci visuel)
+    aiCloud_.onClick = [this] { triggerAI(); };
 
     // ── EWI Synth section ─────────────────────────────────────────────────────
     styleSideBtn(serumLoadBtn_, "SERUM");
@@ -2298,7 +2304,8 @@ void MainComponent::resized()
         // MIDI Learn toggle button
         midiLearnBtn_.setBounds(sbBtnX, yFlow, sbBtnW, 22); yFlow += 26;
 
-        // Nuage IA — remplit l'espace restant jusqu'en bas de la sidebar
+        // Bouton MAGIC (restaure le ⚡) + nuage IA en dessous
+        sidebarMagicBtn_.setBounds(sbBtnX, yFlow, sbBtnW, 34); yFlow += 38;
         const int cloudBottom = H - kStatusH - kPad;
         const int cloudH      = juce::jmax(40, cloudBottom - yFlow);
         aiCloud_.setBounds(sidebarX, yFlow, kSidebarW, cloudH);
@@ -2555,13 +2562,14 @@ void MainComponent::timerCallback()
     if (facade_.isMorphing())
         applyDubDelayMorph(facade_.getMorphProgress());
 
-    // Mise à jour état nuage IA
+    // Mise à jour état nuage IA + bouton MAGIC
     if (facade_.isMagicBusy())
         aiCloud_.setState(ui::PixelCloudComponent::State::Working);
     else if (facade_.isMagicActive())
         aiCloud_.setState(ui::PixelCloudComponent::State::Active);
     else
         aiCloud_.setState(ui::PixelCloudComponent::State::Disabled);
+    sidebarMagicBtn_.setToggleState(facade_.isMagicActive(), juce::dontSendNotification);
 
     // Sync play button text with sequencer state
     sidebarPlayBtn_.setButtonText(
