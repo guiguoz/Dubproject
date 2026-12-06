@@ -174,9 +174,8 @@ void AiContentClassifier::normalizeFeatures(std::vector<float>& features)
 }
 
 // ── Shared inference helper ──────────────────────────────────────────────────
-static std::vector<float> runInference(AiContentClassifier& self,
-                                        const std::vector<float>& pcm,
-                                        double sampleRate)
+std::vector<float> AiContentClassifier::runInference(const std::vector<float>& pcm,
+                                                     double sampleRate)
 {
     const double targetSampleRate = 44100.0;
     std::vector<float> resampledPcm;
@@ -197,12 +196,12 @@ static std::vector<float> runInference(AiContentClassifier& self,
     }
 
     const size_t targetLen = 22050;
-    std::vector<float> padded   = self.padOrCrop(resampledPcm, targetLen);
-    std::vector<float> features = self.extractFeatures(padded);
-    self.normalizeFeatures(features);
+    std::vector<float> padded   = padOrCrop(resampledPcm, targetLen);
+    std::vector<float> features = extractFeatures(padded);
+    normalizeFeatures(features);
 
     std::vector<float> logits;
-    try { logits = self.model_.run(features); }
+    try { logits = model_.run(features); }
     catch (const std::exception& e) {
         std::fprintf(stderr, "AiContentClassifier: inference failed: %s\n", e.what());
     }
@@ -236,7 +235,7 @@ AiContentClassifier::ClassifyResult
 AiContentClassifier::classifyWithConfidence(const std::vector<float>& pcm,
                                              double sampleRate)
 {
-    const auto logits = runInference(*this, pcm, sampleRate);
+    const auto logits = runInference(pcm, sampleRate);
     if (logits.empty()) return {ContentType::OTHER, 0.0f};
 
     // argmax

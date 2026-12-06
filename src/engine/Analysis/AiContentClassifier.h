@@ -58,6 +58,9 @@ public:
     size_t featureSize() const noexcept { return 64; }
 
 private:
+    std::vector<float> runInference(const std::vector<float>& pcm, double sampleRate);
+
+private:
     std::vector<float> padOrCrop(const std::vector<float>& samples, size_t targetSize);
     std::vector<float> extractFeatures(const std::vector<float>& pcm);
     void               normalizeFeatures(std::vector<float>& features);

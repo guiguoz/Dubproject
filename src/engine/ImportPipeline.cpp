@@ -164,10 +164,18 @@ AnalysisResult ImportPipeline::analyzeSync(const float* pcm, int numFrames,
             result.role           = nameRole;
             result.roleConfidence = 1.0f; // déterministe : pas de score ONNX
         } else {
+#ifdef SAXFX_HAS_ONNX
+            analysis::AiContentClassifier classifier("models/content_classifier.onnx",
+                                                     "models/content_classifier_norm.bin");
+            const std::vector<float> pcmVec(monoPcm, monoPcm + monoSize);
+            const auto cr = classifier.classifyWithConfidence(pcmVec,
+                                                              static_cast<double>(sampleRate));
+#else
             analysis::AiContentClassifier classifier;
             const std::vector<float> pcmVec(monoPcm, monoPcm + monoSize);
             const auto cr = classifier.classifyWithConfidence(pcmVec,
                                                               static_cast<double>(sampleRate));
+#endif
             result.roleConfidence = cr.confidence;
 
             // Mapping ContentType → SlotRoleV2
