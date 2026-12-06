@@ -16,7 +16,7 @@ MainComponent::MainComponent()
 
     // Charger le logo depuis les ressources embarquées
     logoImage_ = juce::ImageCache::getFromMemory(
-        BinaryData::logo_png, BinaryData::logo_pngSize);
+        BinaryData::app_icon_png, BinaryData::app_icon_pngSize);
 
 
     // ── Status / info labels ──────────────────────────────────────────────────
