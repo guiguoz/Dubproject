@@ -27,6 +27,8 @@ add_executable(SaxFXTests
     test_ewi_filter.cpp
     # DSP sources (pure C++, no JUCE)
     ../src/engine/Analysis/FeatureExtractor.cpp
+    ../src/engine/Analysis/AiContentClassifier.cpp
+    ../src/engine/Analysis/OnnxInference.cpp
 )
 
 target_include_directories(SaxFXTests PRIVATE
