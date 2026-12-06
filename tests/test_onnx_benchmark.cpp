@@ -16,7 +16,7 @@ static const char* kIdentityModelPath =
 
 TEST_CASE("OnnxBenchmark -- single inference under 2 ms (512 samples)", "[onnx][benchmark]")
 {
-    dsp::OnnxInference model(kIdentityModelPath);
+    engine::analysis::OnnxInference model(kIdentityModelPath);
 
     std::vector<float> input(512, 0.5f);
 
@@ -60,7 +60,7 @@ TEST_CASE("OnnxBenchmark -- single inference under 2 ms (512 samples)", "[onnx][
 
 TEST_CASE("OnnxBenchmark -- 100 sequential inferences throughput", "[onnx][benchmark]")
 {
-    dsp::OnnxInference model(kIdentityModelPath);
+    engine::analysis::OnnxInference model(kIdentityModelPath);
 
     std::vector<float> input(512, 0.5f);
 

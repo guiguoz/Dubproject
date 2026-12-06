@@ -17,13 +17,13 @@ static const char* kIdentityModelPath =
 
 TEST_CASE("OnnxInference -- loads identity model", "[onnx]")
 {
-    dsp::OnnxInference model(kIdentityModelPath);
+    engine::analysis::OnnxInference model(kIdentityModelPath);
     REQUIRE(model.isLoaded());
 }
 
 TEST_CASE("OnnxInference -- identity model output equals input", "[onnx]")
 {
-    dsp::OnnxInference model(kIdentityModelPath);
+    engine::analysis::OnnxInference model(kIdentityModelPath);
 
     // Create input: 512 samples of a ramp
     std::vector<float> input(512);
@@ -41,7 +41,7 @@ TEST_CASE("OnnxInference -- identity model output equals input", "[onnx]")
 
 TEST_CASE("OnnxInference -- identity model preserves sine wave", "[onnx]")
 {
-    dsp::OnnxInference model(kIdentityModelPath);
+    engine::analysis::OnnxInference model(kIdentityModelPath);
 
     // Create a sine wave input
     std::vector<float> input(512);
@@ -60,14 +60,14 @@ TEST_CASE("OnnxInference -- identity model preserves sine wave", "[onnx]")
 
 TEST_CASE("OnnxInference -- inputSize returns 512 for identity model", "[onnx]")
 {
-    dsp::OnnxInference model(kIdentityModelPath);
+    engine::analysis::OnnxInference model(kIdentityModelPath);
     REQUIRE(model.inputSize() == 512);
 }
 
 TEST_CASE("OnnxInference -- invalid path throws", "[onnx]")
 {
     REQUIRE_THROWS_AS(
-        dsp::OnnxInference("nonexistent_model.onnx"),
+        engine::analysis::OnnxInference("nonexistent_model.onnx"),
         Ort::Exception);
 }
 

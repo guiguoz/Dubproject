@@ -188,7 +188,7 @@ endif()
 juce_generate_juce_header(SaxFXLive)
 
 # ── Binary resources (logo embarqué) ─────────────────────────────────────────
-juce_add_binary_data(SaxFXAssets SOURCES src/logo.png)
+juce_add_binary_data(SaxFXAssets SOURCES src/app_icon.png)
 target_link_libraries(SaxFXLive PRIVATE SaxFXAssets)
 
 # Warnings
