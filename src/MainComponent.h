@@ -12,9 +12,8 @@
 #include "ui/SaxOsLookAndFeel.h"
 #include "ui/SampleEditorComponent.h"
 #include "ui/ScaleStaffComponent.h"
-#include "ui/SpatialVisualization.h"
 #include "ui/StepSequencerPanel.h"
-#include "ui/PixelCloudComponent.h"
+#include "ui/AutoMixBadge.h"
 #include "ui/TransitionStatusBar.h"
 #include "ui/WaveformCache.h"
 
@@ -143,9 +142,6 @@ private:
 
     // ── LookAndFeel ───────────────────────────────────────────────────────────
 
-    // ── Spatial visualization ─────────────────────────────────────────────────
-    ui::SpatialVisualization   spatialViz_;
-
     // ── Master key ────────────────────────────────────────────────────────────
     int              masterKeyRoot_      { -1 }; // -1 = "Aucune" (sentinelle — aucune tonalité définie)
     bool             masterKeyMajor_     { true };
@@ -163,7 +159,7 @@ private:
     juce::TextButton        sidebarPlayBtn_;
     juce::TextButton        sidebarTapBtn_;
     juce::Label             sidebarBpmLabel_;
-    ui::PixelCloudComponent aiCloud_;
+    ui::AutoMixBadge        aiCloud_;
     void                    triggerAI();
     ui::TransitionStatusBar transitionStatusBar_ { facade_ };
     juce::TextButton        recBtn_;
@@ -298,7 +294,6 @@ private:
     //==========================================================================
     void ensureGrainNoise(int w, int h);
     void loadSampleIntoSlot(int slot, const std::string& path);
-    void updateSpatialSlot(int slot);
     void openSampleEditor(int slot);
     static std::vector<float> computeEnvelope(const std::vector<float>& pcm, int bins = 200);
     void applyProjectData(const project::ProjectData& data);

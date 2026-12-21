@@ -140,8 +140,7 @@ API : `Sampler::setSidechainPair(source, target)` / `clearSidechain()` — GUI t
 - **BPM global** : partagé par toutes les scènes. `setBpm()` une seule fois.
 - **Plein écran** : double-clic sur zone vide de l'UI → fullscreen ;
   Escape → retour fenêtre (géré dans `Main.cpp::MainWindow::keyPressed`).
-- **`spatialViz_` auto-peuplé** : `applyScene()` appelle `spatialViz_.setSlotState()` en fin
-  de fonction — plus besoin de lancer l'IA pour peupler la visualisation spatiale.
+- **`SpatialVisualization` supprimée** : composant retiré (cercles KICK/BASS invisibles, inutilisable). `applyScene()` ne gère plus de visualisation spatiale.
 - **Magic mix normalise Serum** : après chaque run IA, si Serum est chargé et actif
   (RMS > 0.01), `serumUserGain_` est calé vers −14 dBFS RMS (`kSerumTargetRms = 0.20`),
   clampé à `[0.2, 3.0]`. Persisté dans `sc.serumGain`. Les réglages MIDI learn manuels
@@ -183,6 +182,7 @@ API : `Sampler::setSidechainPair(source, target)` / `clearSidechain()` — GUI t
 | `src/dsp/SerumHost.h/.cpp` | Hôte VST3 + AudioProcessorListener |
 | `src/ui/ScaleStaffComponent.h/.cpp` | Portée musicale (gammes jouables selon tonalité) |
 | `src/ui/Colours.h` | Palette UI (`SaxFXColours::accent`, `aiBadge`, `neonCyan`…) |
+| `src/ui/AutoMixBadge.h` | Badge pill AutoMix (Disabled/Working/Active) — remplace PixelCloudComponent |
 | `src/engine/AutoMixDub.h/.cpp` | AutoMix V2 — LUFS RMS, sidechain kick, gain/send rampes, authority, pré-amorçage |
 | `docs/project-format.md` | Schéma JSON `.saxfx` v26 |
 
