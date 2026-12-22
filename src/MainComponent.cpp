@@ -116,8 +116,8 @@ MainComponent::MainComponent()
     // ── Sidebar lower: transport (▶/■, TAP, BPM, ⚡) ─────────────────────────
     sidebarPlayBtn_.setButtonText(juce::CharPointer_UTF8("\xe2\x96\xb6"));  // ▶
     // Keep accent-green text for semantic play identity, LAF handles background
-    sidebarPlayBtn_.setColour(juce::TextButton::textColourOffId, juce::Colour(0xFF4CDFA8));
-    sidebarPlayBtn_.setColour(juce::TextButton::textColourOnId,  juce::Colour(0xFF4CDFA8));
+    sidebarPlayBtn_.setColour(juce::TextButton::textColourOffId, ui::SaxFXColours::aiBadge);
+    sidebarPlayBtn_.setColour(juce::TextButton::textColourOnId,  ui::SaxFXColours::aiBadge);
     sidebarPlayBtn_.onClick = [this] { stepSeqPanel_->triggerPlay(); };
 
     recBtn_.setButtonText(juce::CharPointer_UTF8("\xe2\x97\x8f REC")); // ● REC
@@ -128,7 +128,7 @@ MainComponent::MainComponent()
 
     sidebarTapBtn_.setButtonText("TAP TEMPO");
     // LAF background, accent text to indicate tempo function
-    sidebarTapBtn_.setColour(juce::TextButton::textColourOffId, juce::Colour(0xFF4CDFA8));
+    sidebarTapBtn_.setColour(juce::TextButton::textColourOffId, ui::SaxFXColours::aiBadge);
     sidebarTapBtn_.onClick = [this] { stepSeqPanel_->triggerTap(); };
 
     sidebarBpmLabel_.setText("120.00", juce::dontSendNotification);
@@ -188,7 +188,7 @@ MainComponent::MainComponent()
     ewiDeviceEditor_.setColour(juce::TextEditor::backgroundColourId,
                                juce::Colour(0xFF2A2A2A));
     ewiDeviceEditor_.setColour(juce::TextEditor::outlineColourId,
-                               juce::Colour(0xFF4CDFA8));
+                               ui::SaxFXColours::neonCyan);
     ewiDeviceEditor_.onReturnKey = [this]
         { midiManager_.setEwiDeviceName(ewiDeviceEditor_.getText()); };
     ewiDeviceEditor_.onFocusLost = [this]
@@ -213,7 +213,7 @@ MainComponent::MainComponent()
 
         mlCcLabels_[si].setText("--", juce::dontSendNotification);
         mlCcLabels_[si].setFont(juce::Font(juce::FontOptions{}.withHeight(10.f)));
-        mlCcLabels_[si].setColour(juce::Label::textColourId, juce::Colour(0xFF4CDFA8));
+        mlCcLabels_[si].setColour(juce::Label::textColourId, ui::SaxFXColours::aiBadge);
         mlCcLabels_[si].setJustificationType(juce::Justification::centred);
         midiLearnPanel_.addAndMakeVisible(mlCcLabels_[si]);
 
@@ -403,11 +403,11 @@ MainComponent::MainComponent()
     {
         // Per-slot content-type accent colours (mirrors StepSequencerPanel::trackColour)
         static const juce::Colour kSlotColours[9] = {
-            juce::Colour { 0xFF4CDFA8 }, juce::Colour { 0xFF06B6D4 },
-            juce::Colour { 0xFFC8C7C7 }, juce::Colour { 0xFF8B5CF6 },
-            juce::Colour { 0xFFF97316 }, juce::Colour { 0xFFF43F5E },
-            juce::Colour { 0xFFEAB308 }, juce::Colour { 0xFF38BDF8 },
-            juce::Colour { 0xFFFF6B35 },  // deep-orange (DRM)
+            juce::Colour { 0xFF22D3EE }, juce::Colour { 0xFF2DD4BF },
+            juce::Colour { 0xFF22D3EE }, juce::Colour { 0xFF38BDF8 },
+            juce::Colour { 0xFF2DD4BF }, juce::Colour { 0xFF38BDF8 },
+            juce::Colour { 0xFF22D3EE }, juce::Colour { 0xFF38BDF8 },
+            juce::Colour { 0xFF2DD4BF },  // Teal Givré (DRM)
         };
 
         if (!facade_.isMagicActive())
@@ -669,7 +669,7 @@ MainComponent::MainComponent()
     // ── Dub Delay global bus
     dubDelayLabel_.setText("DUB DELAY", juce::dontSendNotification);
     dubDelayLabel_.setFont(juce::Font(juce::FontOptions{}.withHeight(9.5f).withStyle("Bold")));
-    dubDelayLabel_.setColour(juce::Label::textColourId, juce::Colour(0xFF4CDFA8));
+    dubDelayLabel_.setColour(juce::Label::textColourId, ui::SaxFXColours::aiBadge);
     dubDelayLabel_.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(dubDelayLabel_);
 
@@ -1926,7 +1926,7 @@ void MainComponent::paint(juce::Graphics& g)
 
     // ── Top header bar ────────────────────────────────────────────────────────
     {
-        g.setColour(juce::Colour(0xFF131314));
+        g.setColour(juce::Colour(0xFF0A1520));
         g.fillRect(0, 0, W, kHeaderH);
         g.setColour(ui::SaxFXColours::cardBorder);
         g.fillRect(0, kHeaderH - 1, W, 1);
@@ -1941,7 +1941,7 @@ void MainComponent::paint(juce::Graphics& g)
 
         // Titre "DubEngine"
         const int titleX = logoImage_.isValid() ? kHeaderH + 6 : 16;
-        g.setColour(ui::SaxFXColours::vuLow);
+        g.setColour(ui::SaxFXColours::aiBadge);
         g.setFont(juce::Font(juce::FontOptions{}.withHeight(15.f).withStyle("Bold")));
         g.drawText("DubEngine", titleX, 0, 160, kHeaderH, juce::Justification::centredLeft);
 
@@ -1956,8 +1956,12 @@ void MainComponent::paint(juce::Graphics& g)
     }
 
     // ── Sidebar background ────────────────────────────────────────────────────
-    g.setColour(juce::Colour(0xFF0E0E0F));
-    g.fillRect(sidebarX, 0, kSidebarW, H);
+    {
+        juce::ColourGradient sbGrad(juce::Colour(0xFF101F2B), static_cast<float>(sidebarX), 0.f,
+                                    juce::Colour(0xFF070E14), static_cast<float>(sidebarX), static_cast<float>(H), false);
+        g.setGradientFill(sbGrad);
+        g.fillRect(sidebarX, 0, kSidebarW, H);
+    }
     g.setColour(ui::SaxFXColours::cardBorder);
     g.fillRect(sidebarX, 0, 1, H);
 
@@ -1992,7 +1996,7 @@ void MainComponent::paint(juce::Graphics& g)
             const float norm = norms[m];
 
             // Track background
-            g.setColour(juce::Colour(0xFF1C1B1C));
+            g.setColour(ui::SaxFXColours::bgInput);
             g.fillRoundedRectangle(static_cast<float>(mx), static_cast<float>(vuY),
                                    static_cast<float>(vuW), static_cast<float>(vuH), 2.f);
 
@@ -2064,10 +2068,10 @@ void MainComponent::paint(juce::Graphics& g)
         using namespace ui::SaxFXColours;
         const auto zone = serumZone_.toFloat();
 
-        // Card dark
-        g.setColour(juce::Colour(0xFF141416));
+        // Card dark satin
+        g.setColour(ui::SaxFXColours::bgInput);
         g.fillRoundedRectangle(zone, 6.f);
-        g.setColour(cardBorder);
+        g.setColour(ui::SaxFXColours::neonCyan.withAlpha(0.36f));
         g.drawRoundedRectangle(zone.reduced(0.5f), 6.f, 1.f);
 
         // Label "SERUM"
@@ -2126,13 +2130,13 @@ void MainComponent::paint(juce::Graphics& g)
         const int statusY = H - kStatusH;
         const int statusW = sidebarX;
 
-        g.setColour(juce::Colour(0xFF0E0E0F));
+        g.setColour(ui::SaxFXColours::background);
         g.fillRect(0, statusY, statusW, kStatusH);
         g.setColour(ui::SaxFXColours::cardBorder);
         g.fillRect(0, statusY, statusW, 1);
 
         // Status LED
-        const juce::Colour ledCol = pipelineActive_ ? ui::SaxFXColours::vuLow
+        const juce::Colour ledCol = pipelineActive_ ? ui::SaxFXColours::neonCyan
                                                     : juce::Colours::orange;
         g.setColour(ledCol.withAlpha(0.35f));
         g.fillEllipse(10.f, static_cast<float>(statusY + kStatusH / 2 - 5), 10.f, 10.f);
@@ -2165,7 +2169,7 @@ void MainComponent::paint(juce::Graphics& g)
         const auto pb = midiLearnPanel_.getBounds().toFloat();
         g.setColour(juce::Colour(0xF2141414));
         g.fillRoundedRectangle(pb, 6.f);
-        g.setColour(juce::Colour(0xFF4CDFA8));
+        g.setColour(ui::SaxFXColours::neonCyan.withAlpha(0.72f));
         g.drawRoundedRectangle(pb, 6.f, 1.f);
         g.setColour(juce::Colours::white);
         g.setFont(juce::Font(juce::FontOptions{}.withHeight(10.f).withStyle("Bold")));

@@ -28,7 +28,7 @@ private:
     engine::EngineFacade& facade_;
     std::atomic<int>      selectedScene_ { 0 };
     juce::String          cachedText_;
-    juce::Colour          cachedColour_ { juce::Colour(0xFF4CDFA8) }; // aiBadge par défaut
+    juce::Colour          cachedColour_ { juce::Colour(0xFF67E8F9) }; // aiBadge par défaut
 
     static constexpr int   kTimerHz    = 25;
     static constexpr float kFontHeight = 10.f;

@@ -163,7 +163,7 @@ public:
             sampleNameLabels_[t].setColour(juce::Label::backgroundColourId,
                                            juce::Colours::transparentBlack);
             sampleNameLabels_[t].setColour(juce::Label::textColourId,
-                                           juce::Colour(0xFF4CDFA8));
+                                           SaxFXColours::aiBadge);
             sampleNameLabels_[t].setColour(juce::Label::outlineColourId,
                                            juce::Colours::transparentBlack);
             sampleNameLabels_[t].setJustificationType(juce::Justification::centredLeft);
@@ -274,9 +274,9 @@ public:
         // Scrollbar horizontale sous la grille de steps
         hScrollBar_.setAutoHide(false);
         hScrollBar_.setColour(juce::ScrollBar::thumbColourId,
-                              juce::Colour(0xFF4CDFA8).withAlpha(0.55f));
+                              SaxFXColours::neonCyan.withAlpha(0.55f));
         hScrollBar_.setColour(juce::ScrollBar::trackColourId,
-                              juce::Colour(0xFF1C1B1C));
+                              SaxFXColours::bgInput);
         hScrollBar_.addListener(this);
         addAndMakeVisible(hScrollBar_);
 
@@ -291,8 +291,8 @@ public:
         swingSlider_.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
         swingSlider_.setRange(0.0, 1.0, 0.01);
         swingSlider_.setValue(0.0, juce::dontSendNotification);
-        swingSlider_.setColour(juce::Slider::trackColourId,  juce::Colour(0xFF4CDFA8).withAlpha(0.5f));
-        swingSlider_.setColour(juce::Slider::thumbColourId,  juce::Colour(0xFF4CDFA8));
+        swingSlider_.setColour(juce::Slider::trackColourId,  SaxFXColours::neonCyan.withAlpha(0.5f));
+        swingSlider_.setColour(juce::Slider::thumbColourId,  SaxFXColours::neonCyan);
         swingSlider_.setPopupDisplayEnabled(true, false, this);
         swingSlider_.textFromValueFunction = [](double v) -> juce::String
         {
@@ -518,7 +518,7 @@ public:
             indicatorColour = SaxFXColours::textSecondary;
             tooltipSuffix   = " (BPM: n/a)";
         } else if (confidence >= 0.7f) {
-            indicatorColour = juce::Colour(0xFF4CDFA8);  // neon green
+            indicatorColour = SaxFXColours::aiBadge;
             tooltipSuffix   = " | " + bpmStr + " \xe2\x9c\x93";
         } else if (confidence >= 0.5f) {
             indicatorColour = juce::Colour(0xFFFFAA00);  // amber
@@ -570,7 +570,7 @@ public:
             // Only override if still at the default track colour (not already BPM-coloured).
             if (col == trackColour(slot))
                 loadedIndicators_[slot].setColour(juce::Label::textColourId,
-                                                  juce::Colour(0xFF4CDFA8)); // neon green
+                                                  SaxFXColours::aiBadge);
         }
     }
 
@@ -775,7 +775,7 @@ public:
             const int vuH = barH - 4;
             const int vyy = ry + 2;
 
-            g.setColour(juce::Colour(0xff111122));
+            g.setColour(SaxFXColours::bgInput);
             g.fillRoundedRectangle(static_cast<float>(vuX), static_cast<float>(vyy),
                                    static_cast<float>(vuW), static_cast<float>(vuH), 2.f);
 
@@ -846,7 +846,7 @@ public:
 
         if (!facade_ || !facade_->isPlaying()) return;
 
-        const juce::Colour playheadCol(0xFF4CDFA8);  // primary green
+        const juce::Colour playheadCol(0xFF22D3EE);  // glacier cyan
 
         // Per-track playhead (each track has its own step count)
         const int tStepW = gridW / kViewSteps;  // fixed 32-step window
@@ -884,7 +884,7 @@ public:
             const int dotX     = kLeftW + beatStep * tStepW0 + tStepW0 / 2 - 3;
             const bool isCurr  = (visStep0 >= beatStep && visStep0 < beatStep + 4);
             g.setColour(isCurr ? playheadCol.withAlpha(0.90f)
-                               : juce::Colour(0xFF1C3A2A).withAlpha(0.70f));
+                               : juce::Colour(0xFF193547).withAlpha(0.60f));
             g.fillEllipse(static_cast<float>(dotX),
                           static_cast<float>(gridY - 7),
                           6.f, 6.f);
@@ -1458,16 +1458,17 @@ private:
 
     static juce::Colour trackColour(int t) noexcept
     {
+        // Satin Dark & Bleu Glacier — 3 familles chromatiques
         static const juce::Colour kColours[9] = {
-            juce::Colour { 0xFF4CDFA8 }, // primary green  (MST)
-            juce::Colour { 0xFF06B6D4 }, // cyan-500       (BASS)
-            juce::Colour { 0xFFC8C7C7 }, // tertiary       (KICK)
-            juce::Colour { 0xFF8B5CF6 }, // violet-500     (SNR)
-            juce::Colour { 0xFFF97316 }, // orange-500     (HAT)
-            juce::Colour { 0xFFF43F5E }, // rose-500       (PAD)
-            juce::Colour { 0xFFEAB308 }, // yellow-500     (SYN)
-            juce::Colour { 0xFF38BDF8 }, // sky-400        (PRC)
-            juce::Colour { 0xFFFF6B35 }, // deep-orange    (DRM)
+            juce::Colour { 0xFF22D3EE }, // Cyan Glacier   (MST)
+            juce::Colour { 0xFF2DD4BF }, // Teal Givré     (BSS)
+            juce::Colour { 0xFF22D3EE }, // Cyan Glacier   (KCK)
+            juce::Colour { 0xFF38BDF8 }, // Bleu Arctique  (SNR)
+            juce::Colour { 0xFF2DD4BF }, // Teal Givré     (HAT)
+            juce::Colour { 0xFF38BDF8 }, // Bleu Arctique  (PAD)
+            juce::Colour { 0xFF22D3EE }, // Cyan Glacier   (SYN)
+            juce::Colour { 0xFF38BDF8 }, // Bleu Arctique  (PRC)
+            juce::Colour { 0xFF2DD4BF }, // Teal Givré     (DRM)
         };
         return kColours[t % 9];
     }

@@ -43,9 +43,9 @@ public:
 
         playBtn_.setButtonText("Play");
         playBtn_.setClickingTogglesState(true);
-        playBtn_.setColour(juce::TextButton::buttonColourId,   juce::Colour(0xFF1C2A1A));
-        playBtn_.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xFF226622));
-        playBtn_.setColour(juce::TextButton::textColourOffId,  juce::Colour(0xFF4CDFA8));
+        playBtn_.setColour(juce::TextButton::buttonColourId,   juce::Colour(0xFF0D1D30));
+        playBtn_.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xFF0E7490));
+        playBtn_.setColour(juce::TextButton::textColourOffId,  juce::Colour(0xFF67E8F9));
         playBtn_.onClick = [this] {
             if (playBtn_.getToggleState()) {
                 playBtn_.setButtonText("Stop");
@@ -59,9 +59,9 @@ public:
 
         applyBtn_.setButtonText("Apply");
         applyBtn_.setColour(juce::TextButton::buttonColourId,
-                            juce::Colour(0xFF1A3A2A));
+                            juce::Colour(0xFF0E7490));
         applyBtn_.setColour(juce::TextButton::textColourOffId,
-                            juce::Colour(0xFF4CDFA8));
+                            juce::Colour(0xFF060B10));
         applyBtn_.onClick = [this] {
             if (onApply) onApply(startSample_, endSample_);
             if (onClose) onClose();
@@ -132,8 +132,8 @@ public:
                 const float sampleX = wb.getX() + sampleToX(startSample_);
                 const float endX    = wb.getX() + sampleToX(endSample_);
                 const juce::Colour col = (x >= sampleX && x <= endX)
-                    ? juce::Colour(0xFF4CDFA8)
-                    : juce::Colour(0xFF1A3A2A);
+                    ? juce::Colour(0xFF22D3EE)
+                    : juce::Colour(0xFF0F2030);
 
                 g.setColour(col);
                 g.drawVerticalLine(static_cast<int>(x),
