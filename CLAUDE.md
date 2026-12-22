@@ -141,6 +141,7 @@ API : `Sampler::setSidechainPair(source, target)` / `clearSidechain()` — GUI t
   `serumMidiBuffer_` → Serum. Tonalité = KEY + MODE du projet (Dorian si la gamme affichée est
   Dorian et le mode Minor). `render()` lit `facade_.transportSnapshot()` et doit donc tourner
   AVANT `facade_.processBlock()`. Mode non sauvegardé dans `.saxfx`.
+  En lecture, les motifs sont calés sur la mesure (`pas du transport % 32`), pas sur l'appui.
 - **Clavier à l'écran** (`keyboard_`, zone SERUM) : `MidiManager::playSynth` → même chemin que le
   clavier MIDI, donc par l'assistant. Le clavier dessiné dans la fenêtre de Serum, lui, reste dans
   le plugin : l'app ne voit pas ces notes.

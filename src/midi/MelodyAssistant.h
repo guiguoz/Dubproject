@@ -20,6 +20,8 @@ namespace midi {
 //   Motif → phrase construite sur la note, calée sur les doubles-croches du
 //           transport (horloge libre au BPM si arrêté). Deux densités : Motif
 //           (rythmé, 1 mesure) et SparseMotif (aéré, 2 mesures).
+//           En lecture, la phrase suit la mesure : après la première note, elle
+//           reprend là où en est la mesure, quel que soit le moment de l'appui.
 //
 // Dès que l'assistant est actif, une note hors gamme est ramenée à la note de gamme juste en
 // dessous. Sans tonalité (root < 0), l'assistant se comporte comme Off.
@@ -177,17 +179,13 @@ public:
             // avant un pas, elle compte pour ce pas : pas de doublon.
             startPending_ = false;
             const double toNext = static_cast<double>(engine::sampleOfStep(ts, cur + 1) - start);
-            phraseBase_ = toNext < ts.samplesPerStep * 0.5 ? cur + 1 : cur;
-            nextStep_   = phraseBase_ + 1;
+            nextStep_ = toNext < ts.samplesPerStep * 0.5 ? cur + 2 : cur + 1;
             playPhraseStep(0, 0, ts.samplesPerStep, sink);
         }
         else if (nextStep_ < cur - 1 || nextStep_ > cur + 2)
         {
-            // La grille a bougé (BPM changé, retour à 0) : on garde la place
-            // dans la phrase et on se recale sur le prochain pas.
-            const int64_t shift = cur + 1 - nextStep_;
-            nextStep_   += shift;
-            phraseBase_ += shift;
+            // La grille a bougé (BPM changé, retour à 0) : prochain pas.
+            nextStep_ = cur + 1;
         }
 
         // Borné sous 1 pas : un pas swingué reste avant le pas suivant.
@@ -200,7 +198,7 @@ public:
             if (at >= end) break;
 
             const int offset = static_cast<int>(std::max<int64_t>(0, at - start));
-            playPhraseStep(static_cast<int>((nextStep_ - phraseBase_) % kPhraseSteps),
+            playPhraseStep(static_cast<int>(nextStep_ % kPhraseSteps),
                            offset, ts.samplesPerStep, sink);
             ++nextStep_;
         }
@@ -370,7 +368,6 @@ private:
     bool    startPending_ { false };
     bool    wasPlaying_   { false };
     int64_t freePos_      { 0 };                  // horloge quand le transport est arrêté
-    int64_t phraseBase_   { 0 };                  // pas où la phrase a commencé
     int64_t nextStep_     { 0 };
     int     motifNote_    { -1 };
     int     motifChannel_ { 1 };

@@ -222,7 +222,9 @@ TEST_CASE("MelodyAssistant -- motif cale sur la grille en lecture", "[assist]")
         r.on(57);
         r.run(6000 * 4);
         REQUIRE(r.ons()[0].time == 6000 * 4 + 500);
-        REQUIRE(r.ons()[1].time == 6000 * 7);
+        REQUIRE(r.ons()[0].note == 57);
+        REQUIRE(r.ons()[1].time == 6000 * 6);    // tierce du pas 6 de la mesure
+        REQUIRE(r.ons()[1].note == 60);
     }
     SECTION("jouee juste avant un pas : compte pour ce pas")
     {
@@ -230,7 +232,41 @@ TEST_CASE("MelodyAssistant -- motif cale sur la grille en lecture", "[assist]")
         r.on(57);
         r.run(6000 * 4);
         REQUIRE(r.ons()[0].time == 6000 * 4 - 500);
-        REQUIRE(r.ons()[1].time == 6000 * 7);
+        REQUIRE(r.ons()[1].time == 6000 * 6);
+    }
+    SECTION("juste avant un pas qui a deja une note : pas de doublon")
+    {
+        r.run(6000 * 3 - 500);
+        r.on(57);
+        r.run(6000 * 3 + 501);
+        REQUIRE(r.ons().size() == 2);
+        REQUIRE(r.ons()[1].time == 6000 * 6);
+    }
+    SECTION("quel que soit l'appui, la mesure suivante est la meme")
+    {
+        for (int press = 0; press < 16; ++press)
+        {
+            Rig p;
+            p.transport.play();
+            p.assistant.setConfig(Mode::Motif, kA, Scale::Minor);
+            p.run(6000 * press + 1000);
+            p.on(57);
+            p.run(6000 * (32 - press) - 1000);
+            std::vector<int64_t> bar;
+            for (const auto& e : p.ons())
+                if (e.time >= 6000 * 16) bar.push_back(e.time / 6000 - 16);
+            REQUIRE(bar == std::vector<int64_t>{ 0, 3, 6, 8, 10, 12, 14 });
+        }
+    }
+    SECTION("motif aere : cale sur deux mesures")
+    {
+        r.assistant.setConfig(Mode::SparseMotif, kA, Scale::Minor);
+        r.run(6000 * 17);
+        r.on(57);
+        r.run(6000 * 16);
+        REQUIRE(r.ons()[1].time == 6000 * 19);
+        REQUIRE(r.ons()[2].time == 6000 * 22);
+        REQUIRE(r.ons()[3].time == 6000 * 32);
     }
     SECTION("swing : pas impairs decales, aucune note perdue")
     {
