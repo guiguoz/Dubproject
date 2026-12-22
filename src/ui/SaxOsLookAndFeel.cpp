@@ -1,24 +1,25 @@
 #include "SaxOsLookAndFeel.h"
+#include "Colours.h"
 
 namespace ui {
 
 SaxOsLookAndFeel::SaxOsLookAndFeel()
 {
-    // ── Global colours (dark neon base) ──────────────────────────────────────
-    setColour(juce::ResizableWindow::backgroundColourId,        juce::Colour(0xFF0A0A0A));
-    setColour(juce::Label::textColourId,                        juce::Colour(0xFFE5E2E3));
+    // ── Global colours (Satin Dark & Bleu Glacier) ───────────────────────────
+    setColour(juce::ResizableWindow::backgroundColourId,        juce::Colour(0xFF060B10));
+    setColour(juce::Label::textColourId,                        juce::Colour(0xFFF3F4F6));
     setColour(juce::Slider::thumbColourId,                      accent_);
     setColour(juce::Slider::rotarySliderFillColourId,           accent_);
-    setColour(juce::TextButton::textColourOffId,                juce::Colour(0xFFE5E2E3));
-    setColour(juce::TextButton::buttonColourId,                 juce::Colour(0xFF1C1B1C));
-    setColour(juce::TextButton::buttonOnColourId,               juce::Colour(0xFF252525));
-    setColour(juce::PopupMenu::backgroundColourId,              juce::Colour(0xFF131314));
-    setColour(juce::PopupMenu::textColourId,                    juce::Colour(0xFFE5E2E3));
-    setColour(juce::PopupMenu::highlightedBackgroundColourId,   juce::Colour(0xFF353436));
+    setColour(juce::TextButton::textColourOffId,                juce::Colour(0xFFF3F4F6));
+    setColour(juce::TextButton::buttonColourId,                 juce::Colour(0xFF152836));
+    setColour(juce::TextButton::buttonOnColourId,               juce::Colour(0xFF0E7490));
+    setColour(juce::PopupMenu::backgroundColourId,              juce::Colour(0xFF101F2B));
+    setColour(juce::PopupMenu::textColourId,                    juce::Colour(0xFFF3F4F6));
+    setColour(juce::PopupMenu::highlightedBackgroundColourId,   juce::Colour(0xFF193547));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Knob — neon circle with gradient ring + pointer dot
+// Knob — satin ring with glacier accent
 // ─────────────────────────────────────────────────────────────────────────────
 
 void SaxOsLookAndFeel::drawRotarySlider(juce::Graphics& g,
@@ -30,54 +31,52 @@ void SaxOsLookAndFeel::drawRotarySlider(juce::Graphics& g,
 {
     juce::ignoreUnused(slider);
 
-    const float radius    = juce::jmin(static_cast<float>(width),
-                                       static_cast<float>(height)) * 0.42f;
-    const float centreX   = static_cast<float>(x) + static_cast<float>(width)  * 0.5f;
-    const float centreY   = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
-    const float angle     = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
+    const float radius  = juce::jmin(static_cast<float>(width),
+                                     static_cast<float>(height)) * 0.42f;
+    const float centreX = static_cast<float>(x) + static_cast<float>(width)  * 0.5f;
+    const float centreY = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
+    const float angle   = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
 
-    // ── Soft ambient glow behind knob (HTML: blur-xl bg-accent/10) ───────
+    // ── Soft ambient glow ─────────────────────────────────────────────────
     g.setColour(accent_.withAlpha(0.08f));
     g.fillEllipse(centreX - radius * 1.5f, centreY - radius * 1.5f,
                   radius * 3.0f, radius * 3.0f);
 
-    // ── Background circle (gradient 145deg matching HTML knob-outer) ─────
+    // ── Background circle (satin gradient) ───────────────────────────────
     {
-        juce::ColourGradient bg(juce::Colour(0xFF353436), centreX - radius, centreY - radius,
-                                juce::Colour(0xFF1C1B1C), centreX + radius, centreY + radius, false);
+        juce::ColourGradient bg(juce::Colour(0xFF193547), centreX - radius, centreY - radius,
+                                juce::Colour(0xFF101F2B), centreX + radius, centreY + radius, false);
         g.setGradientFill(bg);
         g.fillEllipse(centreX - radius, centreY - radius, radius * 2.0f, radius * 2.0f);
     }
 
-    // ── Inset highlight (HTML: inset 0 1px rgba(255,255,255,0.05)) ───────
-    g.setColour(juce::Colours::white.withAlpha(0.05f));
+    // ── Inset highlight (reflet satiné) ──────────────────────────────────
+    g.setColour(juce::Colours::white.withAlpha(0.07f));
     g.drawEllipse(centreX - radius + 2.f, centreY - radius + 1.f,
                   (radius - 2.f) * 2.0f, (radius - 1.f) * 2.0f, 1.0f);
 
-    // ── Track arc (dark ring matching HTML border-[6px] border-[#1c1b1c]) ─
+    // ── Track arc ────────────────────────────────────────────────────────
     {
         juce::Path track;
         track.addCentredArc(centreX, centreY, radius * 0.78f, radius * 0.78f,
                             0.0f, rotaryStartAngle, rotaryEndAngle, true);
-        g.setColour(juce::Colour(0xFF1C1B1C));
+        g.setColour(juce::Colour(0xFF193547));
         g.strokePath(track, juce::PathStrokeType(radius * 0.12f,
                      juce::PathStrokeType::curved,
                      juce::PathStrokeType::rounded));
     }
 
-    // ── Value arc (accent neon, thicker matching HTML 6px border) ─────────
+    // ── Value arc (glacier accent) ────────────────────────────────────────
     {
         juce::Path arc;
         arc.addCentredArc(centreX, centreY, radius * 0.78f, radius * 0.78f,
                           0.0f, rotaryStartAngle, angle, true);
 
-        // Soft glow pass
         g.setColour(accent_.withAlpha(0.18f));
         g.strokePath(arc, juce::PathStrokeType(radius * 0.24f,
                      juce::PathStrokeType::curved,
                      juce::PathStrokeType::rounded));
 
-        // Core arc
         juce::ColourGradient ag(accent_.withAlpha(0.95f), centreX, centreY - radius,
                                 accent_.darker(0.4f), centreX, centreY + radius, false);
         g.setGradientFill(ag);
@@ -86,13 +85,12 @@ void SaxOsLookAndFeel::drawRotarySlider(juce::Graphics& g,
                      juce::PathStrokeType::rounded));
     }
 
-    // ── Pointer dot (white, at current angle) ────────────────────────────
+    // ── Pointer dot ──────────────────────────────────────────────────────
     {
         const float dotR = radius * 0.12f;
         const float dotX = centreX + std::cos(angle) * (radius * 0.55f);
         const float dotY = centreY + std::sin(angle) * (radius * 0.55f);
 
-        // Glow behind dot
         g.setColour(accent_.withAlpha(0.35f));
         g.fillEllipse(dotX - dotR * 2.0f, dotY - dotR * 2.0f,
                       dotR * 4.0f, dotR * 4.0f);
@@ -101,13 +99,13 @@ void SaxOsLookAndFeel::drawRotarySlider(juce::Graphics& g,
         g.fillEllipse(dotX - dotR, dotY - dotR, dotR * 2.0f, dotR * 2.0f);
     }
 
-    // ── Outer ring ───────────────────────────────────────────────────────
-    g.setColour(juce::Colour(0xFF353436));
+    // ── Outer ring ────────────────────────────────────────────────────────
+    g.setColour(juce::Colour(0xFF193547));
     g.drawEllipse(centreX - radius, centreY - radius, radius * 2.0f, radius * 2.0f, 1.5f);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Button — dark body + neon hover/press + rounded corners
+// Button — satin gradient + glacier border
 // ─────────────────────────────────────────────────────────────────────────────
 
 void SaxOsLookAndFeel::drawButtonBackground(juce::Graphics& g,
@@ -117,47 +115,72 @@ void SaxOsLookAndFeel::drawButtonBackground(juce::Graphics& g,
                                              bool isButtonDown)
 {
     auto bounds = button.getLocalBounds().toFloat().reduced(1.5f);
-    const float cr = 6.0f; // corner radius — was 2.0f, now more modern
+    static constexpr float cr = 6.0f;
 
-    // ── Ambient glow (always on, very subtle) ────────────────────────────
-    g.setColour(accent_.withAlpha(0.04f));
-    g.fillRoundedRectangle(bounds.expanded(4.f), cr + 3.f);
+    const bool isActive = button.getClickingTogglesState() && button.getToggleState();
 
-    // ── Hover / pressed glow (multi-pass) ────────────────────────────────
-    if (isButtonDown)
+    // ── Glow passes ──────────────────────────────────────────────────────
+    if (isActive)
     {
-        g.setColour(accent_.withAlpha(0.30f));
+        g.setColour(backgroundColour.withAlpha(0.30f));
         g.fillRoundedRectangle(bounds.expanded(4.f), cr + 3.f);
-        g.setColour(accent_.withAlpha(0.45f));
+        g.setColour(backgroundColour.withAlpha(0.18f));
         g.fillRoundedRectangle(bounds.expanded(2.f), cr + 1.f);
+    }
+    else if (isButtonDown)
+    {
+        g.setColour(accent_.withAlpha(0.22f));
+        g.fillRoundedRectangle(bounds.expanded(3.f), cr + 2.f);
     }
     else if (isHighlighted)
     {
-        g.setColour(accent_.withAlpha(0.10f));
+        g.setColour(accent_.withAlpha(0.07f));
         g.fillRoundedRectangle(bounds.expanded(4.f), cr + 3.f);
-        g.setColour(accent_.withAlpha(0.20f));
-        g.fillRoundedRectangle(bounds.expanded(2.f), cr + 1.f);
-        g.setColour(accent_.withAlpha(0.30f));
-        g.fillRoundedRectangle(bounds.expanded(1.f), cr);
     }
 
-    // ── Dark body ────────────────────────────────────────────────────────
-    if (isButtonDown)
-        g.setColour(backgroundColour.interpolatedWith(accent_.withAlpha(0.12f), 0.5f));
-    else
-        g.setColour(backgroundColour);
-    g.fillRoundedRectangle(bounds, cr);
+    // ── Satin gradient body ───────────────────────────────────────────────
+    {
+        juce::Colour top, bot;
+        if (isActive || isButtonDown)
+        {
+            // backgroundColour = buttonOnColourId (per-track colour for step pads,
+            // glacier cyan for sidebar toggles)
+            top = backgroundColour.brighter(0.15f);
+            bot = backgroundColour.darker(0.25f);
+        }
+        else if (isHighlighted)
+        {
+            top = juce::Colour(0xFF1B3447);
+            bot = juce::Colour(0xFF10202E);
+        }
+        else
+        {
+            top = juce::Colour(0xFF152836);
+            bot = juce::Colour(0xFF0B1620);
+        }
+        juce::ColourGradient bg(top, bounds.getTopLeft(), bot, bounds.getBottomLeft(), false);
+        g.setGradientFill(bg);
+        g.fillRoundedRectangle(bounds, cr);
+    }
 
-    // ── Neon border ───────────────────────────────────────────────────────
-    if (isButtonDown)
-        g.setColour(accent_.withAlpha(0.90f));
+    // ── Inset highlight (reflet satiné — ligne lumineuse en haut) ─────────
+    g.setColour(juce::Colours::white.withAlpha(isActive ? 0.18f : 0.07f));
+    g.drawLine(bounds.getX() + cr, bounds.getY() + 1.5f,
+               bounds.getRight() - cr, bounds.getY() + 1.5f, 1.0f);
+
+    // ── Border glacier ────────────────────────────────────────────────────
+    juce::Colour borderCol;
+    if (isActive)
+        borderCol = accent_;                                     // #22D3EE plein
+    else if (isButtonDown)
+        borderCol = accent_.withAlpha(0.80f);
     else if (isHighlighted)
-        g.setColour(accent_.withAlpha(0.70f));
+        borderCol = juce::Colour(0xFF67E8F9).withAlpha(0.72f);  // glacier clair
     else
-        g.setColour(accent_.withAlpha(0.25f));
+        borderCol = accent_.withAlpha(0.32f);                   // rgba(34,211,238,0.32)
 
-    g.drawRoundedRectangle(bounds, cr,
-                           isButtonDown ? 2.0f : (isHighlighted ? 1.5f : 1.0f));
+    g.setColour(borderCol);
+    g.drawRoundedRectangle(bounds, cr, isActive ? 1.5f : 1.0f);
 }
 
 void SaxOsLookAndFeel::drawButtonText(juce::Graphics& g,
@@ -169,15 +192,22 @@ void SaxOsLookAndFeel::drawButtonText(juce::Graphics& g,
     auto bounds = button.getLocalBounds();
     auto text   = button.getButtonText();
 
-    g.setColour(isButtonDown ? accent_.brighter(0.2f)
-                             : button.findColour(juce::TextButton::textColourOffId));
+    const bool isActive = button.getClickingTogglesState() && button.getToggleState();
+
+    juce::Colour textCol;
+    if (isButtonDown || isActive)
+        textCol = juce::Colour(0xFF060B10);
+    else
+        textCol = button.findColour(juce::TextButton::textColourOffId);
+
+    g.setColour(textCol);
     const float fh = std::max(9.f, static_cast<float>(bounds.getHeight()) * 0.42f);
     g.setFont(juce::Font(juce::FontOptions{}.withHeight(fh).withStyle("Bold")));
     g.drawFittedText(text, bounds, juce::Justification::centred, 1);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Toggle button — round checkbox, neon-green ON
+// Toggle button — round checkbox, glacier ON
 // ─────────────────────────────────────────────────────────────────────────────
 
 void SaxOsLookAndFeel::drawToggleButton(juce::Graphics& g,
@@ -187,7 +217,7 @@ void SaxOsLookAndFeel::drawToggleButton(juce::Graphics& g,
 {
     juce::ignoreUnused(isMouseOverButton, isButtonDown);
 
-    const bool isOn = button.getToggleState();
+    const bool  isOn = button.getToggleState();
     const float size = juce::jmin(static_cast<float>(button.getHeight()),
                                   static_cast<float>(button.getWidth())) * 0.55f;
     const float cx = static_cast<float>(button.getWidth())  * 0.5f;
@@ -195,32 +225,30 @@ void SaxOsLookAndFeel::drawToggleButton(juce::Graphics& g,
     const float r  = size * 0.5f;
 
     // Track ring
-    g.setColour(juce::Colour(0xFF353436));
+    g.setColour(juce::Colour(0xFF193547));
     g.drawEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f, 2.0f);
 
     if (isOn)
     {
-        // Neon fill circle
         g.setColour(accent_);
         g.fillEllipse(cx - r * 0.65f, cy - r * 0.65f, r * 1.3f, r * 1.3f);
 
-        // Glow
         g.setColour(accent_.withAlpha(0.3f));
         g.fillEllipse(cx - r * 1.2f, cy - r * 1.2f, r * 2.4f, r * 2.4f);
     }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Popup menus — dark, rounded, neon tick
+// Popup menus — dark satin, rounded, glacier tick
 // ─────────────────────────────────────────────────────────────────────────────
 
 void SaxOsLookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int width, int height)
 {
     auto bounds = juce::Rectangle<float>(0, 0, static_cast<float>(width),
                                                 static_cast<float>(height));
-    g.setColour(juce::Colour(0xFF131314));
+    g.setColour(juce::Colour(0xFF101F2B));
     g.fillRoundedRectangle(bounds.reduced(1.0f), 4.0f);
-    g.setColour(juce::Colour(0xFF353436));
+    g.setColour(juce::Colour(0xFF193547));
     g.drawRoundedRectangle(bounds.reduced(1.0f), 4.0f, 1.0f);
 }
 
@@ -240,14 +268,14 @@ void SaxOsLookAndFeel::drawPopupMenuItem(juce::Graphics& g,
 
     if (isSeparator)
     {
-        g.setColour(juce::Colour(0xFF353436));
+        g.setColour(juce::Colour(0xFF193547));
         g.fillRect(area.reduced(6, 1).withY(area.getCentreY()).withHeight(1));
         return;
     }
 
     if (isHighlighted && isActive)
     {
-        g.setColour(juce::Colour(0xFF252525));
+        g.setColour(juce::Colour(0xFF1B3447));
         g.fillRect(area);
     }
 
@@ -260,7 +288,7 @@ void SaxOsLookAndFeel::drawPopupMenuItem(juce::Graphics& g,
     }
 
     g.setColour(textColour ? *textColour
-                : (isActive ? juce::Colour(0xFFE5E2E3) : juce::Colour(0xFF666666)));
+                : (isActive ? juce::Colour(0xFFF3F4F6) : juce::Colour(0xFF94AAB8)));
     g.setFont(juce::Font(juce::FontOptions{}.withHeight(13.0f)));
     g.drawFittedText(text, area.withX(20).withTrimmedRight(10),
                      juce::Justification::centredLeft, 1);

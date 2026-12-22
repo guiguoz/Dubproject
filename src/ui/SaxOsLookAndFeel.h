@@ -64,7 +64,7 @@ public:
     juce::Colour accentColour()              const noexcept { return accent_; }
 
 private:
-    juce::Colour accent_ { 0xFF4CDFA8 }; // primary neon green
+    juce::Colour accent_ { 0xFF22D3EE }; // glacier cyan
 };
 
 } // namespace ui

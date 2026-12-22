@@ -116,8 +116,8 @@ MainComponent::MainComponent()
     // ── Sidebar lower: transport (▶/■, TAP, BPM, ⚡) ─────────────────────────
     sidebarPlayBtn_.setButtonText(juce::CharPointer_UTF8("\xe2\x96\xb6"));  // ▶
     // Keep accent-green text for semantic play identity, LAF handles background
-    sidebarPlayBtn_.setColour(juce::TextButton::textColourOffId, juce::Colour(0xFF4CDFA8));
-    sidebarPlayBtn_.setColour(juce::TextButton::textColourOnId,  juce::Colour(0xFF4CDFA8));
+    sidebarPlayBtn_.setColour(juce::TextButton::textColourOffId, ui::SaxFXColours::aiBadge);
+    sidebarPlayBtn_.setColour(juce::TextButton::textColourOnId,  ui::SaxFXColours::aiBadge);
     sidebarPlayBtn_.onClick = [this] { stepSeqPanel_->triggerPlay(); };
 
     recBtn_.setButtonText(juce::CharPointer_UTF8("\xe2\x97\x8f REC")); // ● REC
@@ -128,7 +128,7 @@ MainComponent::MainComponent()
 
     sidebarTapBtn_.setButtonText("TAP TEMPO");
     // LAF background, accent text to indicate tempo function
-    sidebarTapBtn_.setColour(juce::TextButton::textColourOffId, juce::Colour(0xFF4CDFA8));
+    sidebarTapBtn_.setColour(juce::TextButton::textColourOffId, ui::SaxFXColours::aiBadge);
     sidebarTapBtn_.onClick = [this] { stepSeqPanel_->triggerTap(); };
 
     sidebarBpmLabel_.setText("120.00", juce::dontSendNotification);
@@ -188,7 +188,7 @@ MainComponent::MainComponent()
     ewiDeviceEditor_.setColour(juce::TextEditor::backgroundColourId,
                                juce::Colour(0xFF2A2A2A));
     ewiDeviceEditor_.setColour(juce::TextEditor::outlineColourId,
-                               juce::Colour(0xFF4CDFA8));
+                               ui::SaxFXColours::neonCyan);
     ewiDeviceEditor_.onReturnKey = [this]
         { midiManager_.setEwiDeviceName(ewiDeviceEditor_.getText()); };
     ewiDeviceEditor_.onFocusLost = [this]
@@ -213,7 +213,7 @@ MainComponent::MainComponent()
 
         mlCcLabels_[si].setText("--", juce::dontSendNotification);
         mlCcLabels_[si].setFont(juce::Font(juce::FontOptions{}.withHeight(10.f)));
-        mlCcLabels_[si].setColour(juce::Label::textColourId, juce::Colour(0xFF4CDFA8));
+        mlCcLabels_[si].setColour(juce::Label::textColourId, ui::SaxFXColours::aiBadge);
         mlCcLabels_[si].setJustificationType(juce::Justification::centred);
         midiLearnPanel_.addAndMakeVisible(mlCcLabels_[si]);
 
@@ -283,7 +283,6 @@ MainComponent::MainComponent()
                 stepSeqPanel_->setSlotLoaded(s, true);
                 stepSeqPanel_->setSlotWaveform(s, computeEnvelope(facade_.getSlotPcmSnapshot(s)));
                 stepSeqPanel_->updateRoleStatus(s);
-                updateSpatialSlot(s);
             });
         });
     };
@@ -404,11 +403,11 @@ MainComponent::MainComponent()
     {
         // Per-slot content-type accent colours (mirrors StepSequencerPanel::trackColour)
         static const juce::Colour kSlotColours[9] = {
-            juce::Colour { 0xFF4CDFA8 }, juce::Colour { 0xFF06B6D4 },
-            juce::Colour { 0xFFC8C7C7 }, juce::Colour { 0xFF8B5CF6 },
-            juce::Colour { 0xFFF97316 }, juce::Colour { 0xFFF43F5E },
-            juce::Colour { 0xFFEAB308 }, juce::Colour { 0xFF38BDF8 },
-            juce::Colour { 0xFFFF6B35 },  // deep-orange (DRM)
+            juce::Colour { 0xFF22D3EE }, juce::Colour { 0xFF2DD4BF },
+            juce::Colour { 0xFF22D3EE }, juce::Colour { 0xFF38BDF8 },
+            juce::Colour { 0xFF2DD4BF }, juce::Colour { 0xFF38BDF8 },
+            juce::Colour { 0xFF22D3EE }, juce::Colour { 0xFF38BDF8 },
+            juce::Colour { 0xFF2DD4BF },  // Teal Givré (DRM)
         };
 
         if (!facade_.isMagicActive())
@@ -440,11 +439,10 @@ MainComponent::MainComponent()
                 }
             }
             stepSeqPanel_->setMagicActive(false);
-            spatialViz_.resetAll();
         }
         else
         {
-            // Apply : tags de type + spatial viz + dub delay ON.
+            // Apply : tags de type + dub delay ON.
             for (int i = 0; i < 9; ++i)
             {
                 const auto type   = facade_.getDetectedType(i);
@@ -453,14 +451,7 @@ MainComponent::MainComponent()
                     stepSeqPanel_->setSlotContentType(
                         i, engine::mix::contentTypeName(type),
                         facade_.getSlotRoleInfo(i).manual);
-
-                // pan/width/depth sont appliqués au runtime par le worker V2
-                // (setSlotMixState) ; on ne fait que refléter l'état ici.
-                const auto sp = engine::mix::spatialForType(i, type);
-                spatialViz_.setSlotState(i, sp.pan, sp.width, sp.depth,
-                                         loaded, kSlotColours[i]);
             }
-            spatialViz_.setSaxActive(true);
             stepSeqPanel_->setMagicActive(true);
 
             // Sync visuel du bouton ON
@@ -678,7 +669,7 @@ MainComponent::MainComponent()
     // ── Dub Delay global bus
     dubDelayLabel_.setText("DUB DELAY", juce::dontSendNotification);
     dubDelayLabel_.setFont(juce::Font(juce::FontOptions{}.withHeight(9.5f).withStyle("Bold")));
-    dubDelayLabel_.setColour(juce::Label::textColourId, juce::Colour(0xFF4CDFA8));
+    dubDelayLabel_.setColour(juce::Label::textColourId, ui::SaxFXColours::aiBadge);
     dubDelayLabel_.setJustificationType(juce::Justification::centred);
     addAndMakeVisible(dubDelayLabel_);
 
@@ -820,9 +811,6 @@ MainComponent::MainComponent()
     addAndMakeVisible(scaleStaff_);
     scaleStaff_.setKey(masterKeyRoot_, ui::ScaleType::Major);
 
-    // ── Spatial visualization ─────────────────────────────────────────────────
-    addAndMakeVisible(spatialViz_);
-
     // Initial BPM
     facade_.setBpm(120.f);
     serumHost_.setBpm(120.f);
@@ -885,27 +873,6 @@ void MainComponent::loadSampleIntoSlot(int slot, const std::string& path)
             if (auto* mc = safeThis.getComponent())
                 mc->stepSeqPanel_->setSlotWaveform(s, std::move(env));
         });
-}
-
-void MainComponent::updateSpatialSlot(int slot)
-{
-    static const juce::Colour kColours[9] = {
-        juce::Colour { 0xFF4CDFA8 }, juce::Colour { 0xFF06B6D4 },
-        juce::Colour { 0xFFC8C7C7 }, juce::Colour { 0xFF8B5CF6 },
-        juce::Colour { 0xFFF97316 }, juce::Colour { 0xFFF43F5E },
-        juce::Colour { 0xFFEAB308 }, juce::Colour { 0xFF38BDF8 },
-        juce::Colour { 0xFFFF6B35 },
-    };
-    using MT = engine::mix::MixContentType;
-    static constexpr MT kDefaults[9] = {
-        MT::LOOP, MT::BASS, MT::KICK, MT::SNARE, MT::HIHAT,
-        MT::PAD,  MT::SYNTH, MT::PERC, MT::LOOP,
-    };
-    const auto detected = facade_.getDetectedType(slot);
-    const auto mt       = (detected != MT::OTHER) ? detected : kDefaults[slot];
-    const auto sp       = engine::mix::spatialForType(slot, mt);
-    const bool loaded   = !facade_.slotFilePath(slot).empty();
-    spatialViz_.setSlotState(slot, sp.pan, sp.width, sp.depth, loaded, kColours[slot]);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1344,7 +1311,6 @@ void MainComponent::applyProjectData(const project::ProjectData& data)
                     stepSeqPanel_->setSlotLoaded(s, true);
                     stepSeqPanel_->setSlotWaveform(s, computeEnvelope(facade_.getSlotPcmSnapshot(s)));
                     stepSeqPanel_->updateRoleStatus(s);
-                    updateSpatialSlot(s);
                 });
             });
 
@@ -2032,7 +1998,7 @@ void MainComponent::paint(juce::Graphics& g)
 
     // ── Top header bar ────────────────────────────────────────────────────────
     {
-        g.setColour(juce::Colour(0xFF131314));
+        g.setColour(juce::Colour(0xFF0A1520));
         g.fillRect(0, 0, W, kHeaderH);
         g.setColour(ui::SaxFXColours::cardBorder);
         g.fillRect(0, kHeaderH - 1, W, 1);
@@ -2047,7 +2013,7 @@ void MainComponent::paint(juce::Graphics& g)
 
         // Titre "DubEngine"
         const int titleX = logoImage_.isValid() ? kHeaderH + 6 : 16;
-        g.setColour(ui::SaxFXColours::vuLow);
+        g.setColour(ui::SaxFXColours::aiBadge);
         g.setFont(juce::Font(juce::FontOptions{}.withHeight(15.f).withStyle("Bold")));
         g.drawText("DubEngine", titleX, 0, 160, kHeaderH, juce::Justification::centredLeft);
 
@@ -2062,8 +2028,12 @@ void MainComponent::paint(juce::Graphics& g)
     }
 
     // ── Sidebar background ────────────────────────────────────────────────────
-    g.setColour(juce::Colour(0xFF0E0E0F));
-    g.fillRect(sidebarX, 0, kSidebarW, H);
+    {
+        juce::ColourGradient sbGrad(juce::Colour(0xFF101F2B), static_cast<float>(sidebarX), 0.f,
+                                    juce::Colour(0xFF070E14), static_cast<float>(sidebarX), static_cast<float>(H), false);
+        g.setGradientFill(sbGrad);
+        g.fillRect(sidebarX, 0, kSidebarW, H);
+    }
     g.setColour(ui::SaxFXColours::cardBorder);
     g.fillRect(sidebarX, 0, 1, H);
 
@@ -2098,7 +2068,7 @@ void MainComponent::paint(juce::Graphics& g)
             const float norm = norms[m];
 
             // Track background
-            g.setColour(juce::Colour(0xFF1C1B1C));
+            g.setColour(ui::SaxFXColours::bgInput);
             g.fillRoundedRectangle(static_cast<float>(mx), static_cast<float>(vuY),
                                    static_cast<float>(vuW), static_cast<float>(vuH), 2.f);
 
@@ -2140,7 +2110,7 @@ void MainComponent::paint(juce::Graphics& g)
 
     // ── Sidebar separator before transport ────────────────────────────────────
     {
-        const int sepY = kHeaderH + 424;
+        const int sepY = kHeaderH + 326;
         g.setColour(ui::SaxFXColours::cardBorder);
         g.fillRect(sidebarX + 12, sepY, kSidebarW - 24, 1);
     }
@@ -2150,23 +2120,17 @@ void MainComponent::paint(juce::Graphics& g)
         g.setFont(juce::Font(juce::FontOptions{}.withHeight(8.f)));
         g.setColour(ui::SaxFXColours::textSecondary.withAlpha(0.50f));
 
-        g.drawText("SPATIAL", sidebarX + 12, kHeaderH + 310, kSidebarW - 24, 10,
-                   juce::Justification::centredLeft);
-        g.drawText("TRANSPORT", sidebarX + 12, kHeaderH + 427, kSidebarW - 24, 10,
+        g.drawText("TRANSPORT", sidebarX + 12, kHeaderH + 329, kSidebarW - 24, 10,
                    juce::Justification::centredLeft);
 
-        // Labels KEY et VIEW — miroir des positions dans resized() (yFlow = kHeaderH+585)
-        const int masterKeyY_p = kHeaderH + 585;
-        const int viewBtnY_p   = kHeaderH + 615;
-        g.drawText("KEY",  sidebarX + 12, masterKeyY_p - 11, kSidebarW - 24, 10,
-                   juce::Justification::centredLeft);
-        g.drawText("VIEW", sidebarX + 12, viewBtnY_p   - 11, kSidebarW - 24, 10,
+        // Label KEY — miroir de resized() (yFlow = kHeaderH+487)
+        g.drawText("KEY", sidebarX + 12, kHeaderH + 476, kSidebarW - 24, 10,
                    juce::Justification::centredLeft);
 
-        // EWI SYNTH section (yFlow after PLAY = kHeaderH+703)
-        g.drawText("EWI SYNTH",  sidebarX + 12, kHeaderH + 703, kSidebarW - 24, 10,
+        // EWI SYNTH section (yFlow after PLAY = kHeaderH+575)
+        g.drawText("EWI SYNTH",  sidebarX + 12, kHeaderH + 575, kSidebarW - 24, 10,
                    juce::Justification::centredLeft);
-        g.drawText("EWI DEVICE", sidebarX + 12, kHeaderH + 757, kSidebarW - 24, 10,
+        g.drawText("EWI DEVICE", sidebarX + 12, kHeaderH + 629, kSidebarW - 24, 10,
                    juce::Justification::centredLeft);
     }
 
@@ -2176,10 +2140,10 @@ void MainComponent::paint(juce::Graphics& g)
         using namespace ui::SaxFXColours;
         const auto zone = serumZone_.toFloat();
 
-        // Card dark
-        g.setColour(juce::Colour(0xFF141416));
+        // Card dark satin
+        g.setColour(ui::SaxFXColours::bgInput);
         g.fillRoundedRectangle(zone, 6.f);
-        g.setColour(cardBorder);
+        g.setColour(ui::SaxFXColours::neonCyan.withAlpha(0.36f));
         g.drawRoundedRectangle(zone.reduced(0.5f), 6.f, 1.f);
 
         // Label "SERUM"
@@ -2238,13 +2202,13 @@ void MainComponent::paint(juce::Graphics& g)
         const int statusY = H - kStatusH;
         const int statusW = sidebarX;
 
-        g.setColour(juce::Colour(0xFF0E0E0F));
+        g.setColour(ui::SaxFXColours::background);
         g.fillRect(0, statusY, statusW, kStatusH);
         g.setColour(ui::SaxFXColours::cardBorder);
         g.fillRect(0, statusY, statusW, 1);
 
         // Status LED
-        const juce::Colour ledCol = pipelineActive_ ? ui::SaxFXColours::vuLow
+        const juce::Colour ledCol = pipelineActive_ ? ui::SaxFXColours::neonCyan
                                                     : juce::Colours::orange;
         g.setColour(ledCol.withAlpha(0.35f));
         g.fillEllipse(10.f, static_cast<float>(statusY + kStatusH / 2 - 5), 10.f, 10.f);
@@ -2277,7 +2241,7 @@ void MainComponent::paint(juce::Graphics& g)
         const auto pb = midiLearnPanel_.getBounds().toFloat();
         g.setColour(juce::Colour(0xF2141414));
         g.fillRoundedRectangle(pb, 6.f);
-        g.setColour(juce::Colour(0xFF4CDFA8));
+        g.setColour(ui::SaxFXColours::neonCyan.withAlpha(0.72f));
         g.drawRoundedRectangle(pb, 6.f, 1.f);
         g.setColour(juce::Colours::white);
         g.setFont(juce::Font(juce::FontOptions{}.withHeight(10.f).withStyle("Bold")));
@@ -2326,12 +2290,9 @@ void MainComponent::resized()
         // Info label
         infoLabel_.setBounds(sidebarX, kHeaderH + 308, kSidebarW, 10);
 
-        // ── SPATIAL pad ─────────────────────────────────────────────────
-        spatialViz_.setBounds(sbBtnX, kHeaderH + 320, sbBtnW, 100);
-
         // ── TRANSPORT section ────────────────────────────────────────────
-        // Separator + label drawn in paint() at kHeaderH+424/427
-        int y = kHeaderH + 436;
+        // Separator + label drawn in paint() at kHeaderH+326/329
+        int y = kHeaderH + 338;
         sceneUpBtn_   .setBounds(sbBtnX, y, sbBtnW, 26); y += 28;
         sceneNumLabel_.setBounds(sbBtnX, y, sbBtnW, 18); y += 20;
         sceneDownBtn_        .setBounds(sbBtnX, y, sbBtnW, 26); y += 30;
@@ -2340,9 +2301,9 @@ void MainComponent::resized()
         y += 25;
         sceneCopyBtn_.setBounds(sbBtnX, y, sbBtnW, 22);
 
-        // ── Section sous COPY : KEY/MODE, clavier/portée, PLAY, nuage IA ──
-        // yFlow = kHeaderH + 436 + 28+20+30+24+25+22 + 0 = kHeaderH + 585
-        int yFlow = kHeaderH + 585;
+        // ── Section sous COPY : KEY/MODE, PLAY, EWI, MIDI Learn, AutoMix ──
+        // yFlow = kHeaderH + 338 + 28+20+30+24+25+22 = kHeaderH + 487
+        int yFlow = kHeaderH + 487;
 
         const int halfW = sbBtnW / 2 - 2;
 
@@ -2370,10 +2331,8 @@ void MainComponent::resized()
         // MIDI Learn toggle button
         midiLearnBtn_.setBounds(sbBtnX, yFlow, sbBtnW, 22); yFlow += 26;
 
-        // Nuage IA — remplit l'espace restant
-        const int cloudBottom = H - kStatusH - kPad;
-        const int cloudH      = juce::jmax(40, cloudBottom - yFlow);
-        aiCloud_.setBounds(sidebarX, yFlow, kSidebarW, cloudH);
+        // Badge AUTO MIX
+        aiCloud_.setBounds(sbBtnX, yFlow, sbBtnW, 36);
 
     }
 
@@ -2631,11 +2590,11 @@ void MainComponent::timerCallback()
 
     // Mise à jour état nuage IA
     if (facade_.isMagicBusy())
-        aiCloud_.setState(ui::PixelCloudComponent::State::Working);
+        aiCloud_.setState(ui::AutoMixBadge::State::Working);
     else if (facade_.isMagicActive())
-        aiCloud_.setState(ui::PixelCloudComponent::State::Active);
+        aiCloud_.setState(ui::AutoMixBadge::State::Active);
     else
-        aiCloud_.setState(ui::PixelCloudComponent::State::Disabled);
+        aiCloud_.setState(ui::AutoMixBadge::State::Disabled);
 
     // Sync play button text with sequencer state
     sidebarPlayBtn_.setButtonText(
@@ -3207,10 +3166,13 @@ void MainComponent::applyScene(int idx, int fromIdx)
 
     if (!sc.isUsedDerived())
     {
-        // Empty scene: clear step patterns and reset all gains to unity
+        // Empty scene: clear step patterns, reset track widths and gains to unity
         for (int i = 0; i < 9; ++i)
+        {
+            stepSeqPanel_->setTrackStepCount(i, 16);
             for (int s = 0; s < 16; ++s)
                 stepSeqPanel_->setStepState(i, s, false);
+        }
         if (!facade_.hasPendingTransition())
             facade_.prepareStepBuffer(engine::StepBuf{});
         for (int i = 0; i < 9; ++i)
@@ -3456,31 +3418,6 @@ void MainComponent::applyScene(int idx, int fromIdx)
     else
         serumHost_.clearManualPresetName();
     if (!serumZone_.isEmpty()) repaint(serumZone_);
-
-    // Populate spatial visualization (mirrors onTypesDetected).
-    {
-        static const juce::Colour kSlotColours[9] = {
-            juce::Colour { 0xFF4CDFA8 }, juce::Colour { 0xFF06B6D4 },
-            juce::Colour { 0xFFC8C7C7 }, juce::Colour { 0xFF8B5CF6 },
-            juce::Colour { 0xFFF97316 }, juce::Colour { 0xFFF43F5E },
-            juce::Colour { 0xFFEAB308 }, juce::Colour { 0xFF38BDF8 },
-            juce::Colour { 0xFFFF6B35 },
-        };
-        using MT = engine::mix::MixContentType;
-        static constexpr MT kDefaultTypes[9] = {
-            MT::LOOP, MT::BASS, MT::KICK, MT::SNARE, MT::HIHAT,
-            MT::PAD,  MT::SYNTH, MT::PERC, MT::LOOP,
-        };
-        for (int i = 0; i < 9; ++i)
-        {
-            const auto detected = facade_.getDetectedType(i);
-            const auto mt       = (detected != MT::OTHER) ? detected : kDefaultTypes[i];
-            const auto sp       = engine::mix::spatialForType(i, mt);
-            const bool loaded   = !facade_.slotFilePath(i).empty();
-            spatialViz_.setSlotState(i, sp.pan, sp.width, sp.depth, loaded, kSlotColours[i]);
-        }
-        spatialViz_.setSaxActive(true);
-    }
 
     prefetchNeighborScenes(idx);
 }

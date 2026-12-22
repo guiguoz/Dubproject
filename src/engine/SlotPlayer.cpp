@@ -669,7 +669,7 @@ void SlotPlayer::processBlock(const TransportState& ts,
                 switch (ev.type) {
                     case EventType::Trigger:
                         if (loaded_[slot].load(std::memory_order_acquire)) {
-                            // Ne pas creer de voix pendant mute (evite le ghost au quantized unmute)
+                            // Ne pas créer de voix pendant mute (évite le ghost au quantized unmute)
                             if (params_[slot].muted.load(std::memory_order_relaxed))
                                 break;
                             handleTrigger(slot, eventTime);
