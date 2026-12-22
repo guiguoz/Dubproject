@@ -25,6 +25,7 @@ add_executable(SaxFXTests
     test_ai_classifier.cpp
     test_feature_extractor.cpp
     test_ewi_filter.cpp
+    test_melody_assistant.cpp
     # DSP sources (pure C++, no JUCE)
     ../src/engine/Analysis/FeatureExtractor.cpp
     ../src/engine/Analysis/AiContentClassifier.cpp

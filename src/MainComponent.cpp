@@ -796,8 +796,42 @@ MainComponent::MainComponent()
     scaleTypeCombo_.onChange = [this] {
         const auto t = static_cast<ui::ScaleType>(scaleTypeCombo_.getSelectedId() - 1);
         scaleStaff_.setKey(masterKeyRoot_, t);
+        updateMelodyAssistant();
     };
     addAndMakeVisible(scaleTypeCombo_);
+
+    assistCombo_.addItem("Assistant : off",    1);
+    assistCombo_.addItem("Assistant : accord", 2);
+    assistCombo_.addItem(juce::String::fromUTF8("Assistant : motif rythm\xc3\xa9"), 3);
+    assistCombo_.addItem(juce::String::fromUTF8("Assistant : motif a\xc3\xa9r\xc3\xa9"), 4);
+    assistCombo_.setSelectedId(1, juce::dontSendNotification);
+    assistCombo_.onChange = [this] { updateMelodyAssistant(); };
+    addAndMakeVisible(assistCombo_);
+    updateMelodyAssistant();
+
+    midiMonitorLabel_.setFont(juce::Font(juce::FontOptions{}.withHeight(11.f)));
+    midiMonitorLabel_.setColour(juce::Label::textColourId, ui::SaxFXColours::aiBadge);
+    midiMonitorLabel_.setJustificationType(juce::Justification::centredRight);
+    midiMonitorLabel_.setInterceptsMouseClicks(false, false);
+    addAndMakeVisible(midiMonitorLabel_);
+
+    keyboard_.setAvailableRange(36, 84);
+    keyboard_.setScrollButtonsVisible(false);
+    keyboard_.setVelocity(0.8f, false);
+    keyboard_.setKeyPressBaseOctave(5);                       // première touche = C3
+    keyboard_.clearKeyMappings();
+    const juce::String azertyKeys("qzsedftgyhujkolpm");       // disposition piano sur AZERTY
+    for (int i = 0; i < azertyKeys.length(); ++i)
+        keyboard_.setKeyPressForNote(juce::KeyPress(azertyKeys[i]), i);
+    keyboard_.setColour(juce::MidiKeyboardComponent::whiteNoteColourId, ui::SaxFXColours::textSecondary);
+    keyboard_.setColour(juce::MidiKeyboardComponent::blackNoteColourId, ui::SaxFXColours::background);
+    keyboard_.setColour(juce::MidiKeyboardComponent::keySeparatorLineColourId, ui::SaxFXColours::cardBorder);
+    keyboard_.setColour(juce::MidiKeyboardComponent::textLabelColourId, ui::SaxFXColours::background);
+    keyboard_.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, ui::SaxFXColours::neonCyan);
+    keyboard_.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId,
+                        ui::SaxFXColours::neonCyan.withAlpha(0.35f));
+    keyboardState_.addListener(this);
+    addAndMakeVisible(keyboard_);
     addAndMakeVisible(scaleStaff_);
     scaleStaff_.setKey(masterKeyRoot_, ui::ScaleType::Major);
 
@@ -817,6 +851,7 @@ MainComponent::MainComponent()
 
 MainComponent::~MainComponent()
 {
+    keyboardState_.removeListener(this);
     recorder_.stopRecording();
     doAutosave();
     // Restore default look and feel and release SAX-OS look
@@ -874,6 +909,63 @@ void MainComponent::applyMasterKey()
         const auto t = static_cast<ui::ScaleType>(scaleTypeCombo_.getSelectedId() - 1);
         scaleStaff_.setKey(masterKeyRoot_, t);  // -1 = Aucune → rebuildNoteInfos() efface la portée
     }
+    updateMelodyAssistant();
+}
+
+// Rend visible ce qui arrive du clavier et ce qui part vers Serum.
+void MainComponent::updateMidiMonitor()
+{
+    const auto names = [](const NoteMask& mask)
+    {
+        juce::StringArray out;
+        for (int n = 0; n < 128; ++n)
+            if ((mask[static_cast<std::size_t>(n >> 6)].load(std::memory_order_relaxed) >> (n & 63)) & 1)
+                out.add(juce::MidiMessage::getMidiNoteName(n, true, true, 3));
+        return out.joinIntoString(" ");
+    };
+    if (const auto in = names(notesIn_); in.isNotEmpty())     lastNotesIn_  = in;
+    if (const auto out = names(notesOut_); out.isNotEmpty())  lastNotesOut_ = out;
+
+    midiMonitorLabel_.setText(lastNotesIn_.isEmpty()
+                                  ? midiManager_.deviceStatus()
+                                  : juce::String::fromUTF8("Jou\xc3\xa9 : ") + lastNotesIn_
+                                        + juce::String::fromUTF8("   \xe2\x86\x92   Serum : ") + lastNotesOut_,
+                              juce::dontSendNotification);
+}
+
+void MainComponent::handleNoteOn(juce::MidiKeyboardState*, int channel, int note, float velocity)
+{
+    midiManager_.playSynth(juce::MidiMessage::noteOn(channel, note, velocity));
+}
+
+void MainComponent::handleNoteOff(juce::MidiKeyboardState*, int channel, int note, float)
+{
+    midiManager_.playSynth(juce::MidiMessage::noteOff(channel, note));
+}
+
+void MainComponent::updateMelodyAssistant()
+{
+    using Assist = midi::MelodyAssistant;
+
+    // Sans tonalité, l'assistant n'a pas de gamme où prendre ses notes.
+    const bool hasKey = masterKeyRoot_ >= 0;
+    if (hasKey != assistCombo_.isEnabled())
+    {
+        assistCombo_.setEnabled(hasKey);
+        assistCombo_.setSelectedId(0, juce::dontSendNotification);   // force le rafraîchissement du texte
+        assistCombo_.changeItemText(1, hasKey ? juce::String("Assistant : off")
+                                              : juce::String::fromUTF8("Assistant : choisir une tonalit\xc3\xa9"));
+        assistCombo_.setSelectedId(1, juce::dontSendNotification);
+    }
+
+    // Majeur/mineur vient de la tonalité du projet. La gamme affichée ne compte
+    // que pour Dorian, qui remplace le mineur naturel.
+    const bool dorian = scaleTypeCombo_.getSelectedId() - 1 == static_cast<int>(ui::ScaleType::Dorian);
+    const auto scale  = masterKeyMajor_ ? Assist::Scale::Major
+                      : dorian          ? Assist::Scale::Dorian
+                                        : Assist::Scale::Minor;
+    melodyAssistant_.setConfig(static_cast<Assist::Mode>(assistCombo_.getSelectedId() - 1),
+                               masterKeyRoot_, scale);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1237,6 +1329,8 @@ void MainComponent::triggerPanic() noexcept
 {
     facade_.stopAllSlots(engine::StopMode::Instant);
     facade_.stop();
+    melodyAssistant_.requestReset();   // sinon un motif tenu continuerait
+    serumHost_.sendAllNotesOff();
 }
 
 void MainComponent::doAutosave()
@@ -1441,6 +1535,9 @@ void MainComponent::prepareToPlay(int samplesPerBlockExpected, double sampleRate
 
     serumSnapBuf_.assign(samplesPerBlockExpected, 0.f);
 
+    synthMidiIn_.ensureSize(4096);       // pas d'allocation dans le callback audio
+    serumMidiBuffer_.ensureSize(4096);
+
     {
         juce::AudioDeviceManager::AudioDeviceSetup setup;
         deviceManager.getAudioDeviceSetup(setup);
@@ -1526,6 +1623,46 @@ void MainComponent::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
     lastKnownSetup_ = newSetup;
 }
 
+// Audio thread — avant facade_.processBlock(), qui avance le transport.
+void MainComponent::renderMelodyAssistant(int numSamples) noexcept
+{
+    serumMidiBuffer_.clear();
+    const auto mark = [](NoteMask& mask, int note, bool on)
+    {
+        auto& word = mask[static_cast<std::size_t>((note >> 6) & 1)];
+        const auto bit = juce::uint64 { 1 } << (note & 63);
+        if (on) word.fetch_or(bit, std::memory_order_relaxed);
+        else    word.fetch_and(~bit, std::memory_order_relaxed);
+    };
+    const auto send = [this, &mark](int offset, bool on, int channel, int note, int velocity)
+    {
+        mark(notesOut_, note, on);
+        serumMidiBuffer_.addEvent(
+            on ? juce::MidiMessage::noteOn(channel, note, static_cast<juce::uint8>(velocity))
+               : juce::MidiMessage::noteOff(channel, note),
+            offset);
+    };
+
+    melodyAssistant_.beginBlock(send);
+    for (const auto meta : synthMidiIn_)
+    {
+        const auto msg = meta.getMessage();
+        if (msg.isNoteOnOrOff())
+            mark(notesIn_, msg.getNoteNumber(), msg.isNoteOn());
+        if (msg.isNoteOn())
+            melodyAssistant_.noteOn(msg.getChannel(), msg.getNoteNumber(), msg.getVelocity(), send);
+        else if (msg.isNoteOff())
+            melodyAssistant_.noteOff(msg.getChannel(), msg.getNoteNumber(), send);
+        else
+        {
+            if (msg.isAllNotesOff() || msg.isAllSoundOff())
+                melodyAssistant_.releaseAll(send);
+            serumMidiBuffer_.addEvent(msg, 0);
+        }
+    }
+    melodyAssistant_.render(facade_.transportSnapshot(), facade_.getSwing(), numSamples, send);
+}
+
 void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill)
 {
     auto* device = deviceManager.getCurrentAudioDevice();
@@ -1552,9 +1689,10 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                                std::memory_order_relaxed);
     }
 
-    // Drain EWI MIDI for this block and forward to Serum synth
-    ewiMidiBuffer_.clear();
-    midiManager_.consumeEwiMidi(ewiMidiBuffer_, numSamples);
+    // Notes jouées (EWI ou clavier) → assistant mélodie → Serum
+    synthMidiIn_.clear();
+    midiManager_.consumeSynthMidi(synthMidiIn_, numSamples);
+    renderMelodyAssistant(numSamples);
 
     // Capture l'entrée dry (EWI/sax) avant que le rendu V2 n'écrase le buffer.
     // Utilisée par facade_.processBlock comme bus d'entrée externe.
@@ -1571,7 +1709,7 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
     else
         std::copy(left, left + numSamples, v2InputScratchR_.begin());
 
-    serumHost_.processBlock(ewiMidiBuffer_);
+    serumHost_.processBlock(serumMidiBuffer_);
 
     if (numCh >= 2)
     {
@@ -1788,6 +1926,13 @@ void MainComponent::releaseResources()
 
 void MainComponent::loadSerumPlugin(const juce::String& vst3Path)
 {
+    // Second clic sur SERUM : recharger détruirait le plugin sous sa fenêtre ouverte.
+    if (serumHost_.isLoaded())
+    {
+        openSerumEditor();
+        return;
+    }
+
     jassert(currentSampleRate_ > 0 && currentBufferSize_ > 0);
     if (currentSampleRate_ == 0.0)
     {
@@ -1804,14 +1949,11 @@ void MainComponent::loadSerumPlugin(const juce::String& vst3Path)
         juce::Logger::writeToLog("Serum latency: " + juce::String(latency) + " samples ("
             + juce::String(latency * 1000.0 / currentSampleRate_, 1) + " ms)"
             + (latency > 0 ? " — no compensation" : ""));
-        openSerumEditor();
         // v18 deferred restore — applyProjectData couldn’t (host not loaded at that time)
+        // Toujours AVANT d'ouvrir la fenêtre : voir restoreSerumState().
         const auto& sc = sceneStore_.getScene(facade_.currentSceneIdx());
-        if (!sc.serumState.empty()) {
-            juce::MemoryBlock block;
-            if (block.fromBase64Encoding(juce::String(sc.serumState)))
-                serumHost_.setState(block.getData(), static_cast<int>(block.getSize()));
-        }
+        restoreSerumState(sc.serumState);
+        openSerumEditor();
         if (!sc.serumPresetName.empty()) {
             currentPresetName_ = juce::String(sc.serumPresetName);
             serumHost_.setPresetNameManual(currentPresetName_);
@@ -1826,6 +1968,39 @@ void MainComponent::loadSerumPlugin(const juce::String& vst3Path)
         serumStatusLabel_.setText(msg, juce::dontSendNotification);
         juce::NativeMessageBox::showMessageBoxAsync(
             juce::MessageBoxIconType::WarningIcon, "Serum — echec chargement", msg, this);
+    }
+}
+
+// Serum 2.0.23 plante en dessinant sa fenêtre (pointeur nul) quand un projet est
+// chargé : l'état était remplacé sous une fenêtre déjà ouverte. On ferme donc la
+// fenêtre avant setState, puis on la rouvre au même endroit.
+void MainComponent::restoreSerumState(const std::string& base64State)
+{
+    if (base64State.empty() || !serumHost_.isLoaded()) return;
+
+    juce::MemoryBlock wanted;
+    if (!wanted.fromBase64Encoding(juce::String(base64State)))
+    {
+        juce::Logger::writeToLog("Serum state decode failed");
+        return;
+    }
+
+    // Déjà le bon état (scènes qui partagent un preset) : ne rien interrompre.
+    juce::MemoryBlock current;
+    serumHost_.getState(current);
+    if (current == wanted) return;
+
+    const bool wasOpen  = serumEditorWindow_ != nullptr;
+    const auto position = wasOpen ? serumEditorWindow_->getPosition() : juce::Point<int>();
+    serumEditorWindow_.reset();
+
+    serumHost_.setState(wanted.getData(), static_cast<int>(wanted.getSize()));
+
+    if (wasOpen)
+    {
+        openSerumEditor();
+        if (serumEditorWindow_ != nullptr)
+            serumEditorWindow_->setTopLeftPosition(position);
     }
 }
 
@@ -2086,7 +2261,7 @@ void MainComponent::paint(juce::Graphics& g)
 
         // Nom du preset centré verticalement dans la zone
         const int presetAreaY  = serumZone_.getY() + 22;
-        const int presetAreaH  = serumZone_.getHeight() - 28;
+        const int presetAreaH  = keyboard_.getY() - presetAreaY - 4;
         const int presetAreaX  = serumZone_.getX() + 16;
         const int presetAreaW  = serumZone_.getWidth() - 32;
 
@@ -2275,10 +2450,18 @@ void MainComponent::resized()
 
     // Panel gauche — preset Serum (dessiné dans paint(), bounds cachés ici)
     serumZone_ = { 16, kInfoZoneTop, halfW, kInfoZoneH };
+    midiMonitorLabel_.setBounds(serumZone_.getX() + 60, serumZone_.getY() + 2,
+                                serumZone_.getWidth() - 66, 20);
+    // S'arrête au-dessus du titre "RHYTHM MATRIX", qui mord sur le bas de la zone.
+    keyboard_.setBounds(serumZone_.getX() + 8, serumZone_.getBottom() - 100,
+                        serumZone_.getWidth() - 16, 84);
+    keyboard_.setKeyWidth(static_cast<float>(keyboard_.getWidth()) / 29.f);   // 29 touches blanches
 
     // Panel droit — portée musicale
     const int staffLeft = 16 + halfW + 8;
-    scaleTypeCombo_.setBounds(staffLeft, kInfoZoneTop, halfW, 22);
+    const int comboW = (halfW - 4) / 2;
+    scaleTypeCombo_.setBounds(staffLeft, kInfoZoneTop, comboW, 22);
+    assistCombo_.setBounds(staffLeft + comboW + 4, kInfoZoneTop, halfW - comboW - 4, 22);
     scaleStaff_.setBounds(staffLeft, kInfoZoneTop + 26, halfW, kInfoZoneH - 26);
 
     // Step sequencer poussé sous la zone info
@@ -2308,6 +2491,7 @@ void MainComponent::resized()
 
 void MainComponent::timerCallback()
 {
+    updateMidiMonitor();
 
     // ── MIDI Learn : consommer le dernier CC reçu ─────────────────────────────
     if (learningTarget_ >= 0)
@@ -3330,14 +3514,7 @@ void MainComponent::applyScene(int idx, int fromIdx)
     }
 
     // Restore Serum preset for this scene
-    if (!sc.serumState.empty() && serumHost_.isLoaded())
-    {
-        juce::MemoryBlock block;
-        if (block.fromBase64Encoding(juce::String(sc.serumState)))
-            serumHost_.setState(block.getData(), static_cast<int>(block.getSize()));
-        else
-            juce::Logger::writeToLog("applyScene: Serum state decode failed for scene " + juce::String(idx));
-    }
+    restoreSerumState(sc.serumState);
     currentPresetName_ = juce::String::fromUTF8(sc.serumPresetName.c_str());
     if (currentPresetName_.isNotEmpty())
         serumHost_.setPresetNameManual(currentPresetName_);

@@ -8,7 +8,7 @@ Application **desktop JUCE (C++17)** de performance live **dub techno**. Marque 
 
 ### Contexte d'usage — à lire avant tout
 
-- **Instrument principal : AKAI EWI** (vent MIDI) branché en entrée audio/MIDI. Il n'y a **plus de saxophone** ni de clavier physique — `KeyboardSynth` et `PianoKeyboardPanel` ont été supprimés définitivement.
+- **Instrument principal : AKAI EWI** (vent MIDI) branché en entrée audio/MIDI. Un **clavier MIDI** ordinaire joue aussi Serum (notes non mappées à un slot). Il n'y a **plus de saxophone** ni de synthé clavier interne — `KeyboardSynth` et `PianoKeyboardPanel` ont été supprimés définitivement.
 - **Le sampler 9 slots est l'instrument central** : boucles, kicks, basses, pads — tout le groove vient de là. L'EffectChain traite le signal EWI en temps réel (effets modulaires).
 - **L'utilisateur ne touche pas aux paramètres delay en live.** Les gains, sends, BPM-sync et activation du bus delay sont gérés automatiquement par l'IA ingé son via `MixWorker` / `MixEngine` (callback déclenché à chaque chargement de scène). Ne pas ajouter de contrôles manuels pour ces paramètres.
 - **`SerumHost` est un hôte VST3 générique** : `loadSerumPlugin(path)` charge n'importe quel VST3 (Serum V2, SWAM Trumpet, etc.). SWAM s'intègre dans le même bus mix et la même IA que Serum — aucun changement DSP requis. Reste dans `src/dsp/SerumHost.h/.cpp` car dépend de JUCE.

@@ -6,6 +6,7 @@
 #include "engine/Analysis/FeatureExtractor.h"
 #include "engine/SceneStore.h"
 #include "dsp/SerumHost.h"
+#include "midi/MelodyAssistant.h"
 #include "midi/MidiManager.h"
 #include "midi/MidiLearnMap.h"
 #include "project/ProjectLoader.h"
@@ -25,7 +26,8 @@
 //==============================================================================
 class MainComponent : public juce::AudioAppComponent,
                       private juce::Timer,
-                      private juce::ChangeListener
+                      private juce::ChangeListener,
+                      private juce::MidiKeyboardState::Listener
 {
   public:
     MainComponent();
@@ -41,6 +43,8 @@ class MainComponent : public juce::AudioAppComponent,
     // ── EWI synth (VST3 host) ─────────────────────────────────────────────────
     void loadSerumPlugin(const juce::String& vst3Path);
     void openSerumEditor();
+    // Remplace l'état du plugin (preset). Ferme sa fenêtre pendant l'opération.
+    void restoreSerumState(const std::string& base64State);
 
     // ── Panic : coupe tous les slots + delays instantanément ─────────────────
     void triggerPanic() noexcept;
@@ -113,7 +117,24 @@ private:
         if (noteOn) facade_.triggerSlot(slot);
         else        facade_.stopSlot(slot);
     } };
-    juce::MidiBuffer          ewiMidiBuffer_;
+    midi::MelodyAssistant     melodyAssistant_;
+    juce::MidiBuffer          synthMidiIn_;     // ce qui est joué (EWI + clavier)
+    juce::MidiBuffer          serumMidiBuffer_; // après l'assistant, envoyé à Serum
+    void renderMelodyAssistant(int numSamples) noexcept;
+
+    // Notes tenues, un bit par note MIDI (audio thread écrit, timer lit) : reçues / envoyées.
+    using NoteMask = std::array<std::atomic<juce::uint64>, 2>;
+    NoteMask                  notesIn_ {}, notesOut_ {};
+    juce::String              lastNotesIn_, lastNotesOut_;
+    juce::Label               midiMonitorLabel_;
+    void                      updateMidiMonitor();
+
+    // Clavier à l'écran : passe par l'assistant, contrairement à celui de Serum.
+    juce::MidiKeyboardState     keyboardState_;
+    juce::MidiKeyboardComponent keyboard_ { keyboardState_,
+                                            juce::MidiKeyboardComponent::horizontalKeyboard };
+    void handleNoteOn (juce::MidiKeyboardState*, int channel, int note, float velocity) override;
+    void handleNoteOff(juce::MidiKeyboardState*, int channel, int note, float velocity) override;
 
     // ── Serum gain rider (audio thread only) ─────────────────────────────────
     std::vector<float>       serumSnapBuf_;
@@ -193,6 +214,8 @@ private:
     // ── Info musicale (preset Serum + portée gammes) ──────────────────────────
     ui::ScaleStaffComponent scaleStaff_;
     juce::ComboBox          scaleTypeCombo_;
+    juce::ComboBox          assistCombo_;   // assistant mélodie : off / accord / motifs
+    void                    updateMelodyAssistant();
     juce::String            currentPresetName_;
     juce::Rectangle<int>    serumZone_;   // bounds du panel Serum, pour repaint ciblé
     int                     presetNameTick_ { 0 };

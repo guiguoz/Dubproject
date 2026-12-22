@@ -66,7 +66,12 @@ bool SerumHost::load(const juce::String& vst3Path, double sampleRate, int blockS
     }
 
     plugin_->prepareToPlay(sampleRate_, blockSize_);
-    serumBuffer_.setSize(2, blockSize_, false, true, false);
+    // Un canal par sortie du plugin : JUCE prend un pointeur par canal de chaque bus
+    // actif, donc un buffer stéréo donnerait des pointeurs nuls à un synthé multi-sorties.
+    // Seuls les canaux 0 et 1 (sortie principale) sont mixés.
+    const int numChannels = juce::jmax(2, plugin_->getTotalNumInputChannels(),
+                                          plugin_->getTotalNumOutputChannels());
+    serumBuffer_.setSize(numChannels, blockSize_, false, true, false);
 
     bpmPlayHead_.sampleRate.store (sampleRate_, std::memory_order_relaxed);
     bpmPlayHead_.samplePos = 0;

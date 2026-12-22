@@ -109,6 +109,9 @@ public:
     void play() noexcept;
     void stop() noexcept;
     bool isPlaying() const noexcept { return transport_.snapshot().playing; }
+    // Copie cohérente du transport. Lu en tête de callback (avant processBlock),
+    // samplePos est le premier sample du bloc à venir.
+    TransportState transportSnapshot() const noexcept { return transport_.snapshot(); }
     void setBpm(float bpm) noexcept;
     float getBpm() const noexcept { return static_cast<float>(transport_.snapshot().bpm); }
     void setSwing(float swing) noexcept { swingFactor_.store(swing, std::memory_order_relaxed); }
