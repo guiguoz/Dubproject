@@ -26,7 +26,8 @@
 //==============================================================================
 class MainComponent : public juce::AudioAppComponent,
                       private juce::Timer,
-                      private juce::ChangeListener
+                      private juce::ChangeListener,
+                      private juce::MidiKeyboardState::Listener
 {
   public:
     MainComponent();
@@ -127,6 +128,13 @@ private:
     juce::String              lastNotesIn_, lastNotesOut_;
     juce::Label               midiMonitorLabel_;
     void                      updateMidiMonitor();
+
+    // Clavier à l'écran : passe par l'assistant, contrairement à celui de Serum.
+    juce::MidiKeyboardState     keyboardState_;
+    juce::MidiKeyboardComponent keyboard_ { keyboardState_,
+                                            juce::MidiKeyboardComponent::horizontalKeyboard };
+    void handleNoteOn (juce::MidiKeyboardState*, int channel, int note, float velocity) override;
+    void handleNoteOff(juce::MidiKeyboardState*, int channel, int note, float velocity) override;
 
     // ── Serum gain rider (audio thread only) ─────────────────────────────────
     std::vector<float>       serumSnapBuf_;

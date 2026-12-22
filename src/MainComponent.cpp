@@ -814,6 +814,24 @@ MainComponent::MainComponent()
     midiMonitorLabel_.setJustificationType(juce::Justification::centredRight);
     midiMonitorLabel_.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(midiMonitorLabel_);
+
+    keyboard_.setAvailableRange(36, 84);
+    keyboard_.setScrollButtonsVisible(false);
+    keyboard_.setVelocity(0.8f, false);
+    keyboard_.setKeyPressBaseOctave(5);                       // première touche = C3
+    keyboard_.clearKeyMappings();
+    const juce::String azertyKeys("qzsedftgyhujkolpm");       // disposition piano sur AZERTY
+    for (int i = 0; i < azertyKeys.length(); ++i)
+        keyboard_.setKeyPressForNote(juce::KeyPress(azertyKeys[i]), i);
+    keyboard_.setColour(juce::MidiKeyboardComponent::whiteNoteColourId, ui::SaxFXColours::textSecondary);
+    keyboard_.setColour(juce::MidiKeyboardComponent::blackNoteColourId, ui::SaxFXColours::background);
+    keyboard_.setColour(juce::MidiKeyboardComponent::keySeparatorLineColourId, ui::SaxFXColours::cardBorder);
+    keyboard_.setColour(juce::MidiKeyboardComponent::textLabelColourId, ui::SaxFXColours::background);
+    keyboard_.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, ui::SaxFXColours::neonCyan);
+    keyboard_.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId,
+                        ui::SaxFXColours::neonCyan.withAlpha(0.35f));
+    keyboardState_.addListener(this);
+    addAndMakeVisible(keyboard_);
     addAndMakeVisible(scaleStaff_);
     scaleStaff_.setKey(masterKeyRoot_, ui::ScaleType::Major);
 
@@ -833,6 +851,7 @@ MainComponent::MainComponent()
 
 MainComponent::~MainComponent()
 {
+    keyboardState_.removeListener(this);
     recorder_.stopRecording();
     doAutosave();
     // Restore default look and feel and release SAX-OS look
@@ -912,6 +931,16 @@ void MainComponent::updateMidiMonitor()
                                   : juce::String::fromUTF8("Jou\xc3\xa9 : ") + lastNotesIn_
                                         + juce::String::fromUTF8("   \xe2\x86\x92   Serum : ") + lastNotesOut_,
                               juce::dontSendNotification);
+}
+
+void MainComponent::handleNoteOn(juce::MidiKeyboardState*, int channel, int note, float velocity)
+{
+    midiManager_.playSynth(juce::MidiMessage::noteOn(channel, note, velocity));
+}
+
+void MainComponent::handleNoteOff(juce::MidiKeyboardState*, int channel, int note, float)
+{
+    midiManager_.playSynth(juce::MidiMessage::noteOff(channel, note));
 }
 
 void MainComponent::updateMelodyAssistant()
@@ -2232,7 +2261,7 @@ void MainComponent::paint(juce::Graphics& g)
 
         // Nom du preset centré verticalement dans la zone
         const int presetAreaY  = serumZone_.getY() + 22;
-        const int presetAreaH  = serumZone_.getHeight() - 28;
+        const int presetAreaH  = keyboard_.getY() - presetAreaY - 4;
         const int presetAreaX  = serumZone_.getX() + 16;
         const int presetAreaW  = serumZone_.getWidth() - 32;
 
@@ -2423,6 +2452,10 @@ void MainComponent::resized()
     serumZone_ = { 16, kInfoZoneTop, halfW, kInfoZoneH };
     midiMonitorLabel_.setBounds(serumZone_.getX() + 60, serumZone_.getY() + 2,
                                 serumZone_.getWidth() - 66, 20);
+    // S'arrête au-dessus du titre "RHYTHM MATRIX", qui mord sur le bas de la zone.
+    keyboard_.setBounds(serumZone_.getX() + 8, serumZone_.getBottom() - 100,
+                        serumZone_.getWidth() - 16, 84);
+    keyboard_.setKeyWidth(static_cast<float>(keyboard_.getWidth()) / 29.f);   // 29 touches blanches
 
     // Panel droit — portée musicale
     const int staffLeft = 16 + halfW + 8;

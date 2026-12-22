@@ -43,6 +43,10 @@ public:
     // Inputs in use, or why none is (message thread only). Shown in the UI.
     const juce::String& deviceStatus() const noexcept { return deviceStatus_; }
 
+    // Play the synth from the on-screen keyboard (message thread). Never triggers
+    // a sampler slot, whatever the note mapping.
+    void playSynth(const juce::MidiMessage& message) noexcept { pushToSynth(message); }
+
     // ── EWI device identification ────────────────────────────────────────────
     // Set the name of the EWI MIDI device (substring match, case-insensitive).
     // e.g. "EWI" matches "AKAI EWI USB".
@@ -96,8 +100,10 @@ private:
     juce::String                  deviceStatus_;
     juce::MidiDeviceListConnection deviceListConnection_;
 
-    // Lock-free synth MIDI queue (MIDI system thread → audio thread).
-    // Single producer: AudioDeviceManager serialises callbacks from all devices.
+    // Lock-free synth MIDI queue (MIDI / message thread → audio thread).
+    // Two producers (MIDI callback, on-screen keyboard) serialised by the lock;
+    // the audio thread only reads and never takes it.
+    juce::SpinLock                                  synthWriteLock_;
     static constexpr int kSynthQueueSize = 128;
     juce::AbstractFifo                              synthFifo_ { kSynthQueueSize };
     std::array<juce::MidiMessage, kSynthQueueSize>  synthMessages_;

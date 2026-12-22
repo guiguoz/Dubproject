@@ -159,6 +159,7 @@ void MidiManager::handleIncomingMidiMessage(juce::MidiInput* source,
 
 void MidiManager::pushToSynth(const juce::MidiMessage& message) noexcept
 {
+    const juce::SpinLock::ScopedLockType lock(synthWriteLock_);
     int start1, size1, start2, size2;
     synthFifo_.prepareToWrite(1, start1, size1, start2, size2);
     if (size1 > 0)
