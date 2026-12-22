@@ -42,6 +42,8 @@ class MainComponent : public juce::AudioAppComponent,
     // ── EWI synth (VST3 host) ─────────────────────────────────────────────────
     void loadSerumPlugin(const juce::String& vst3Path);
     void openSerumEditor();
+    // Remplace l'état du plugin (preset). Ferme sa fenêtre pendant l'opération.
+    void restoreSerumState(const std::string& base64State);
 
     // ── Panic : coupe tous les slots + delays instantanément ─────────────────
     void triggerPanic() noexcept;

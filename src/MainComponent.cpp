@@ -1860,6 +1860,13 @@ void MainComponent::releaseResources()
 
 void MainComponent::loadSerumPlugin(const juce::String& vst3Path)
 {
+    // Second clic sur SERUM : recharger détruirait le plugin sous sa fenêtre ouverte.
+    if (serumHost_.isLoaded())
+    {
+        openSerumEditor();
+        return;
+    }
+
     jassert(currentSampleRate_ > 0 && currentBufferSize_ > 0);
     if (currentSampleRate_ == 0.0)
     {
@@ -1876,14 +1883,11 @@ void MainComponent::loadSerumPlugin(const juce::String& vst3Path)
         juce::Logger::writeToLog("Serum latency: " + juce::String(latency) + " samples ("
             + juce::String(latency * 1000.0 / currentSampleRate_, 1) + " ms)"
             + (latency > 0 ? " — no compensation" : ""));
-        openSerumEditor();
         // v18 deferred restore — applyProjectData couldn’t (host not loaded at that time)
+        // Toujours AVANT d'ouvrir la fenêtre : voir restoreSerumState().
         const auto& sc = sceneStore_.getScene(facade_.currentSceneIdx());
-        if (!sc.serumState.empty()) {
-            juce::MemoryBlock block;
-            if (block.fromBase64Encoding(juce::String(sc.serumState)))
-                serumHost_.setState(block.getData(), static_cast<int>(block.getSize()));
-        }
+        restoreSerumState(sc.serumState);
+        openSerumEditor();
         if (!sc.serumPresetName.empty()) {
             currentPresetName_ = juce::String(sc.serumPresetName);
             serumHost_.setPresetNameManual(currentPresetName_);
@@ -1898,6 +1902,39 @@ void MainComponent::loadSerumPlugin(const juce::String& vst3Path)
         serumStatusLabel_.setText(msg, juce::dontSendNotification);
         juce::NativeMessageBox::showMessageBoxAsync(
             juce::MessageBoxIconType::WarningIcon, "Serum — echec chargement", msg, this);
+    }
+}
+
+// Serum 2.0.23 plante en dessinant sa fenêtre (pointeur nul) quand un projet est
+// chargé : l'état était remplacé sous une fenêtre déjà ouverte. On ferme donc la
+// fenêtre avant setState, puis on la rouvre au même endroit.
+void MainComponent::restoreSerumState(const std::string& base64State)
+{
+    if (base64State.empty() || !serumHost_.isLoaded()) return;
+
+    juce::MemoryBlock wanted;
+    if (!wanted.fromBase64Encoding(juce::String(base64State)))
+    {
+        juce::Logger::writeToLog("Serum state decode failed");
+        return;
+    }
+
+    // Déjà le bon état (scènes qui partagent un preset) : ne rien interrompre.
+    juce::MemoryBlock current;
+    serumHost_.getState(current);
+    if (current == wanted) return;
+
+    const bool wasOpen  = serumEditorWindow_ != nullptr;
+    const auto position = wasOpen ? serumEditorWindow_->getPosition() : juce::Point<int>();
+    serumEditorWindow_.reset();
+
+    serumHost_.setState(wanted.getData(), static_cast<int>(wanted.getSize()));
+
+    if (wasOpen)
+    {
+        openSerumEditor();
+        if (serumEditorWindow_ != nullptr)
+            serumEditorWindow_->setTopLeftPosition(position);
     }
 }
 
@@ -3404,14 +3441,7 @@ void MainComponent::applyScene(int idx, int fromIdx)
     }
 
     // Restore Serum preset for this scene
-    if (!sc.serumState.empty() && serumHost_.isLoaded())
-    {
-        juce::MemoryBlock block;
-        if (block.fromBase64Encoding(juce::String(sc.serumState)))
-            serumHost_.setState(block.getData(), static_cast<int>(block.getSize()));
-        else
-            juce::Logger::writeToLog("applyScene: Serum state decode failed for scene " + juce::String(idx));
-    }
+    restoreSerumState(sc.serumState);
     currentPresetName_ = juce::String::fromUTF8(sc.serumPresetName.c_str());
     if (currentPresetName_.isNotEmpty())
         serumHost_.setPresetNameManual(currentPresetName_);

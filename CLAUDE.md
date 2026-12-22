@@ -112,6 +112,9 @@ API : `Sampler::setSidechainPair(source, target)` / `clearSidechain()` — GUI t
 - Fallback `presetNameSource_ = Manual` : si l'utilisateur saisit un nom manuellement,
   il n'est jamais écrasé par le scan automatique.
 
+- **Ne jamais appeler `serumHost_.setState()` avec la fenêtre du plugin ouverte** : passer par
+  `MainComponent::restoreSerumState()` (Serum 2.0.23 plante ensuite en se dessinant).
+
 ### 6. Quantification des transitions de scène
 
 - **Frontière = fin du cycle de la scène courante**, pas la prochaine mesure :
