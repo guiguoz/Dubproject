@@ -121,6 +121,13 @@ private:
     juce::MidiBuffer          serumMidiBuffer_; // après l'assistant, envoyé à Serum
     void renderMelodyAssistant(int numSamples) noexcept;
 
+    // Notes tenues, un bit par note MIDI (audio thread écrit, timer lit) : reçues / envoyées.
+    using NoteMask = std::array<std::atomic<juce::uint64>, 2>;
+    NoteMask                  notesIn_ {}, notesOut_ {};
+    juce::String              lastNotesIn_, lastNotesOut_;
+    juce::Label               midiMonitorLabel_;
+    void                      updateMidiMonitor();
+
     // ── Serum gain rider (audio thread only) ─────────────────────────────────
     std::vector<float>       serumSnapBuf_;
     std::vector<float>       serumSnapCopy_;        // GUI thread only — buffer réutilisé pour éviter alloc par tick

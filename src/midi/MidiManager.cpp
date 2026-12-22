@@ -28,14 +28,33 @@ void MidiManager::enableNewDevices()
 {
     if (deviceManager_ == nullptr) return;
 
-    juce::StringArray present;
+    juce::StringArray present, opened, refused;
     for (const auto& device : juce::MidiInput::getAvailableDevices())
     {
-        present.add(device.identifier);
         if (!knownDevices_.contains(device.identifier))
+        {
             deviceManager_->setMidiInputDeviceEnabled(device.identifier, true);
+            if (!deviceManager_->isMidiInputDeviceEnabled(device.identifier))
+            {
+                refused.add(device.name);   // pas "connu" : on réessaiera au prochain changement
+                continue;
+            }
+        }
+        present.add(device.identifier);
+        opened.add(device.name);
     }
     knownDevices_ = present;
+
+    if (!opened.isEmpty())
+        deviceStatus_ = "MIDI : " + opened.joinIntoString(", ");
+    else if (!refused.isEmpty())
+        deviceStatus_ = juce::String::fromUTF8("MIDI occup\xc3\xa9 par une autre application : ")
+                      + refused.joinIntoString(", ");
+    else
+        deviceStatus_ = juce::String::fromUTF8("Aucun clavier MIDI d\xc3\xa9tect\xc3\xa9");
+
+    juce::Logger::writeToLog("[MIDI] opened=[" + opened.joinIntoString(", ")
+                             + "]  refused=[" + refused.joinIntoString(", ") + "]");
 }
 
 void MidiManager::stop()

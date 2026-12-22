@@ -808,6 +808,12 @@ MainComponent::MainComponent()
     assistCombo_.onChange = [this] { updateMelodyAssistant(); };
     addAndMakeVisible(assistCombo_);
     updateMelodyAssistant();
+
+    midiMonitorLabel_.setFont(juce::Font(juce::FontOptions{}.withHeight(11.f)));
+    midiMonitorLabel_.setColour(juce::Label::textColourId, ui::SaxFXColours::aiBadge);
+    midiMonitorLabel_.setJustificationType(juce::Justification::centredRight);
+    midiMonitorLabel_.setInterceptsMouseClicks(false, false);
+    addAndMakeVisible(midiMonitorLabel_);
     addAndMakeVisible(scaleStaff_);
     scaleStaff_.setKey(masterKeyRoot_, ui::ScaleType::Major);
 
@@ -885,6 +891,27 @@ void MainComponent::applyMasterKey()
         scaleStaff_.setKey(masterKeyRoot_, t);  // -1 = Aucune → rebuildNoteInfos() efface la portée
     }
     updateMelodyAssistant();
+}
+
+// Rend visible ce qui arrive du clavier et ce qui part vers Serum.
+void MainComponent::updateMidiMonitor()
+{
+    const auto names = [](const NoteMask& mask)
+    {
+        juce::StringArray out;
+        for (int n = 0; n < 128; ++n)
+            if ((mask[static_cast<std::size_t>(n >> 6)].load(std::memory_order_relaxed) >> (n & 63)) & 1)
+                out.add(juce::MidiMessage::getMidiNoteName(n, true, true, 3));
+        return out.joinIntoString(" ");
+    };
+    if (const auto in = names(notesIn_); in.isNotEmpty())     lastNotesIn_  = in;
+    if (const auto out = names(notesOut_); out.isNotEmpty())  lastNotesOut_ = out;
+
+    midiMonitorLabel_.setText(lastNotesIn_.isEmpty()
+                                  ? midiManager_.deviceStatus()
+                                  : juce::String::fromUTF8("Jou\xc3\xa9 : ") + lastNotesIn_
+                                        + juce::String::fromUTF8("   \xe2\x86\x92   Serum : ") + lastNotesOut_,
+                              juce::dontSendNotification);
 }
 
 void MainComponent::updateMelodyAssistant()
@@ -1571,8 +1598,16 @@ void MainComponent::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
 void MainComponent::renderMelodyAssistant(int numSamples) noexcept
 {
     serumMidiBuffer_.clear();
-    const auto send = [this](int offset, bool on, int channel, int note, int velocity)
+    const auto mark = [](NoteMask& mask, int note, bool on)
     {
+        auto& word = mask[static_cast<std::size_t>((note >> 6) & 1)];
+        const auto bit = juce::uint64 { 1 } << (note & 63);
+        if (on) word.fetch_or(bit, std::memory_order_relaxed);
+        else    word.fetch_and(~bit, std::memory_order_relaxed);
+    };
+    const auto send = [this, &mark](int offset, bool on, int channel, int note, int velocity)
+    {
+        mark(notesOut_, note, on);
         serumMidiBuffer_.addEvent(
             on ? juce::MidiMessage::noteOn(channel, note, static_cast<juce::uint8>(velocity))
                : juce::MidiMessage::noteOff(channel, note),
@@ -1583,6 +1618,8 @@ void MainComponent::renderMelodyAssistant(int numSamples) noexcept
     for (const auto meta : synthMidiIn_)
     {
         const auto msg = meta.getMessage();
+        if (msg.isNoteOnOrOff())
+            mark(notesIn_, msg.getNoteNumber(), msg.isNoteOn());
         if (msg.isNoteOn())
             melodyAssistant_.noteOn(msg.getChannel(), msg.getNoteNumber(), msg.getVelocity(), send);
         else if (msg.isNoteOff())
@@ -2384,6 +2421,8 @@ void MainComponent::resized()
 
     // Panel gauche — preset Serum (dessiné dans paint(), bounds cachés ici)
     serumZone_ = { 16, kInfoZoneTop, halfW, kInfoZoneH };
+    midiMonitorLabel_.setBounds(serumZone_.getX() + 60, serumZone_.getY() + 2,
+                                serumZone_.getWidth() - 66, 20);
 
     // Panel droit — portée musicale
     const int staffLeft = 16 + halfW + 8;
@@ -2419,6 +2458,7 @@ void MainComponent::resized()
 
 void MainComponent::timerCallback()
 {
+    updateMidiMonitor();
 
     // ── MIDI Learn : consommer le dernier CC reçu ─────────────────────────────
     if (learningTarget_ >= 0)

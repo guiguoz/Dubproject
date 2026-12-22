@@ -40,6 +40,9 @@ public:
     int  getSlotForNote(int midiNote) const noexcept;
     void clearMappings() noexcept;
 
+    // Inputs in use, or why none is (message thread only). Shown in the UI.
+    const juce::String& deviceStatus() const noexcept { return deviceStatus_; }
+
     // ── EWI device identification ────────────────────────────────────────────
     // Set the name of the EWI MIDI device (substring match, case-insensitive).
     // e.g. "EWI" matches "AKAI EWI USB".
@@ -90,6 +93,7 @@ private:
     // Message thread only: inputs already seen, so that an input the user
     // unticks in the audio settings is not switched back on.
     juce::StringArray             knownDevices_;
+    juce::String                  deviceStatus_;
     juce::MidiDeviceListConnection deviceListConnection_;
 
     // Lock-free synth MIDI queue (MIDI system thread → audio thread).
