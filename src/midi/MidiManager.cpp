@@ -64,11 +64,13 @@ void MidiManager::clearMappings() noexcept
 
 void MidiManager::setEwiDeviceName(const juce::String& name) noexcept
 {
+    const juce::SpinLock::ScopedLockType lock(ewiDeviceNameLock_);
     ewiDeviceName_ = name;
 }
 
 bool MidiManager::isEwiDevice(const juce::String& deviceName) const noexcept
 {
+    const juce::SpinLock::ScopedLockType lock(ewiDeviceNameLock_);
     return deviceName.containsIgnoreCase(ewiDeviceName_);
 }
 
@@ -92,7 +94,7 @@ void MidiManager::consumeSynthMidi(juce::MidiBuffer& dest, int numSamples) noexc
 void MidiManager::handleIncomingMidiMessage(juce::MidiInput* source,
                                              const juce::MidiMessage& message)
 {
-    // This runs on the MIDI system thread — NO allocation, NO locks.
+    // This runs on the MIDI system thread — NO allocation, no lock held for long.
 
     // Cache all CC values globally for MIDI learn (any device)
     if (message.isController())

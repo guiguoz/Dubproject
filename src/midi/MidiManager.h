@@ -82,8 +82,10 @@ private:
     MidiNoteMapper                                  mapper_;
     juce::AudioDeviceManager*                       deviceManager_ { nullptr };
 
-    // EWI device name filter (set from GUI thread, read from MIDI thread)
-    juce::String ewiDeviceName_ { "EWI" };
+    // EWI device name filter (set from GUI thread, read from MIDI thread).
+    // Locked: replacing a juce::String while it is being read is a use-after-free.
+    juce::String           ewiDeviceName_ { "EWI" };
+    mutable juce::SpinLock ewiDeviceNameLock_;
 
     // Message thread only: inputs already seen, so that an input the user
     // unticks in the audio settings is not switched back on.
