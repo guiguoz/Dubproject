@@ -22,6 +22,10 @@ namespace midi {
 //           (rythmé, 1 mesure) et SparseMotif (aéré, 2 mesures).
 //           En lecture, la phrase suit la mesure : après la première note, elle
 //           reprend là où en est la mesure, quel que soit le moment de l'appui.
+//   Continue → ce qui est joué passe tel quel et est retenu (2 dernières mesures).
+//           À la mesure qui suit, la phrase est prolongée sur 4 mesures : même rythme,
+//           mélodie déplacée dans la gamme, fin sur la tonique. Rejouer reprend
+//           la main immédiatement.
 //
 // Dès que l'assistant est actif, une note hors gamme est ramenée à la note de gamme juste en
 // dessous. Sans tonalité (root < 0), l'assistant se comporte comme Off.
@@ -37,7 +41,7 @@ namespace midi {
 class MelodyAssistant
 {
 public:
-    enum class Mode  { Off = 0, Chord = 1, Motif = 2, SparseMotif = 3 };
+    enum class Mode  { Off = 0, Chord = 1, Motif = 2, SparseMotif = 3, Continue = 4 };
     enum class Scale { Major = 0, Minor = 1, Dorian = 2 };
 
     // root : 0=C … 11=B, -1 = aucune tonalité.
@@ -113,6 +117,17 @@ public:
         {
             startPending_ = true;                 // joué par render()
         }
+        else if (mode_ == Mode::Continue)
+        {
+            const int base = snapToScale(note, root_, scale_);
+            stopMotifNote(0, sink);
+            // La suite est bien lancée : nouvelle phrase. Elle démarre à peine :
+            // la personne n'avait pas fini la sienne, on garde le début.
+            if (contBar_ >= 0 && nextStep_ > contBar_ * kStepsPerBar + kStepsPerBeat) phraseSize_ = 0;
+            contBar_ = -1;
+            addVoice(h, base, velocity, sink);
+            capture(note, scaleIndex(base), velocity, channel);
+        }
         else if (mode_ == Mode::Chord)
         {
             const int base = snapToScale(note, root_, scale_);
@@ -143,6 +158,7 @@ public:
             removeHeld(held_[0].channel, held_[0].note, sink);
         stopMotifNote(0, sink);
         startPending_ = false;
+        clearPhrase();
     }
 
     // Joue la phrase sur [ts.samplePos, ts.samplePos + numSamples).
@@ -151,6 +167,11 @@ public:
     void render(engine::TransportState ts, float swing, int numSamples, Sink&& sink) noexcept
     {
         const bool playing = ts.playing;
+        if (mode_ == Mode::Continue && ts.samplesPerStep > 1.0)
+        {
+            renderContinue(ts, swing, numSamples, sink);
+            return;
+        }
         if (!isMotif(mode_) || numHeld_ == 0 || ts.samplesPerStep <= 1.0)
         {
             wasPlaying_ = playing;
@@ -188,13 +209,9 @@ public:
             nextStep_ = cur + 1;
         }
 
-        // Borné sous 1 pas : un pas swingué reste avant le pas suivant.
-        const double sw = std::clamp(static_cast<double>(swing), 0.0, 0.95);
         for (;;)
         {
-            int64_t at = engine::sampleOfStep(ts, nextStep_);
-            if ((nextStep_ & 1) != 0)
-                at += static_cast<int64_t>(std::round(sw * ts.samplesPerStep));
+            const int64_t at = swungSampleOfStep(ts, nextStep_, swing);
             if (at >= end) break;
 
             const int offset = static_cast<int>(std::max<int64_t>(0, at - start));
@@ -203,11 +220,7 @@ public:
             ++nextStep_;
         }
 
-        if (motifNote_ >= 0)
-        {
-            if (motifGate_ < numSamples) stopMotifNote(motifGate_, sink);
-            else                         motifGate_ -= numSamples;
-        }
+        advanceGate(numSamples, sink);
     }
 
 private:
@@ -216,6 +229,20 @@ private:
 
     enum class Tone : uint8_t { Rest, Root, Second, Third, Fifth, Octave };
     struct PhraseStep { Tone tone; uint8_t length; };   // durée en doubles-croches
+
+    static constexpr int kStepsPerBar    = 16;
+    static constexpr int kMaxPhrase      = 2 * kStepsPerBar;   // une note par pas, 2 mesures
+    static constexpr int kContinueBars   = 4;
+    static constexpr int kStepsPerBeat   = 4;
+
+    // Note retenue en mode Continue. `index` : rang dans la gamme (7 par octave).
+    struct PhraseNote
+    {
+        int     index = 0, velocity = 0, channel = 1;
+        int     heldNote = -1;                    // touche encore enfoncée, -1 = relâchée
+        int64_t step     = -1;                    // -1 = pas encore datée (fait par render)
+        int     length   = 1;
+    };
 
     static bool isMotif(Mode m) noexcept { return m == Mode::Motif || m == Mode::SparseMotif; }
 
@@ -260,6 +287,24 @@ private:
         for (int d = 0; d < 7; ++d)
             if (iv[static_cast<std::size_t>(d)] == pc) return d;
         return -1;
+    }
+
+    // Rang d'une note DÉJÀ dans la gamme, et l'inverse. 0, 7, 14… = tonique.
+    int scaleIndex(int note) const noexcept
+    {
+        return (note - root_ + 12) / 12 * 7 + degreeOf(note, root_, scale_);
+    }
+    int noteOfIndex(int index) const noexcept
+    {
+        return root_ - 12 + index / 7 * 12 + intervals(scale_)[static_cast<std::size_t>(index % 7)];
+    }
+
+    // Position d'un pas, swing compris. Borné sous 1 pas : un pas swingué reste
+    // avant le pas suivant.
+    static int64_t swungSampleOfStep(const engine::TransportState& ts, int64_t step, float swing) noexcept
+    {
+        const double sw = (step & 1) != 0 ? std::clamp(static_cast<double>(swing), 0.0, 0.95) : 0.0;
+        return engine::sampleOfStep(ts, step) + static_cast<int64_t>(std::round(sw * ts.samplesPerStep));
     }
 
     static int soften(int velocity) noexcept { return std::max(1, velocity * 4 / 5); }
@@ -345,12 +390,180 @@ private:
             case Tone::Rest:   break;
         }
 
+        startMotifNote(offset, h.channel, note, index == 0 ? h.velocity : soften(h.velocity),
+                       step.length, samplesPerStep, sink);
+    }
+
+    template <typename Sink>
+    void startMotifNote(int offset, int channel, int note, int velocity, int lengthSteps,
+                        double samplesPerStep, Sink&& sink) noexcept
+    {
         stopMotifNote(std::min(offset, motifGate_), sink);
         if (note < 0 || note > 127) return;
-        startVoice(offset, h.channel, note, index == 0 ? h.velocity : soften(h.velocity), sink);
+        startVoice(offset, channel, note, velocity, sink);
         motifNote_    = note;
-        motifChannel_ = h.channel;
-        motifGate_    = offset + static_cast<int>(step.length * samplesPerStep * 0.9);
+        motifChannel_ = channel;
+        motifGate_    = offset + static_cast<int>(lengthSteps * samplesPerStep * 0.9);
+    }
+
+    template <typename Sink>
+    void advanceGate(int numSamples, Sink&& sink) noexcept
+    {
+        if (motifNote_ < 0) return;
+        if (motifGate_ < numSamples) stopMotifNote(motifGate_, sink);
+        else                         motifGate_ -= numSamples;
+    }
+
+    // ── Mode Continue ────────────────────────────────────────────────────────
+
+    PhraseNote& phraseAt(int i) noexcept { return phrase_[static_cast<std::size_t>(i)]; }
+
+    void clearPhrase() noexcept
+    {
+        phraseSize_ = 0;
+        contBar_    = -1;
+    }
+
+    void erasePhraseNote(int i) noexcept
+    {
+        for (int j = i + 1; j < phraseSize_; ++j) phraseAt(j - 1) = phraseAt(j);
+        --phraseSize_;
+    }
+
+    void capture(int heldNote, int index, int velocity, int channel) noexcept
+    {
+        if (phraseSize_ == kMaxPhrase) erasePhraseNote(0);
+        PhraseNote p;
+        p.index    = index;
+        p.velocity = velocity;
+        p.channel  = channel;
+        p.heldNote = heldNote;
+        phraseAt(phraseSize_++) = p;
+    }
+
+    bool isHeld(int channel, int note) const noexcept
+    {
+        for (int i = 0; i < numHeld_; ++i)
+        {
+            const auto& h = held_[static_cast<std::size_t>(i)];
+            if (h.channel == channel && h.note == note) return true;
+        }
+        return false;
+    }
+
+    // Date les notes jouées et relâchées pendant ce bloc (`step` = pas le plus proche).
+    void stampPhrase(int64_t step) noexcept
+    {
+        for (int i = 0; i < phraseSize_; ++i)
+        {
+            auto& p = phraseAt(i);
+            if (p.step < 0)
+            {
+                p.step = step;
+                // Une seule note par pas : la dernière jouée l'emporte.
+                if (i > 0 && phraseAt(i - 1).step == step) erasePhraseNote(--i);
+            }
+            auto& q = phraseAt(i);
+            if (q.heldNote >= 0 && !isHeld(q.channel, q.heldNote))
+            {
+                q.length   = static_cast<int>(std::clamp<int64_t>(step - q.step, 1, kStepsPerBar));
+                q.heldNote = -1;
+            }
+        }
+        // Seules les 2 dernières mesures jouées comptent.
+        while (phraseSize_ > 0
+               && phraseAt(0).step / kStepsPerBar < phraseAt(phraseSize_ - 1).step / kStepsPerBar - 1)
+            erasePhraseNote(0);
+    }
+
+    template <typename Sink>
+    void renderContinue(engine::TransportState ts, float swing, int numSamples, Sink&& sink) noexcept
+    {
+        if (!ts.playing)
+        {
+            if (phraseSize_ == 0 || phraseAt(0).step < 0) freePos_ = 0;   // 1re note = 1er temps
+            ts.samplePos = freePos_;
+            freePos_ += numSamples;
+        }
+        const int64_t start = ts.samplePos;
+        const int64_t end   = start + numSamples;
+        const int64_t cur   = engine::stepIndexAt(ts, start);
+
+        // Play, stop ou BPM changé : les positions retenues ne veulent plus rien dire.
+        const bool dated = phraseSize_ > 0 && phraseAt(0).step >= 0;
+        if (dated && (ts.playing != wasPlaying_ || std::abs(cur - lastStep_) > 1))
+        {
+            stopMotifNote(0, sink);
+            clearPhrase();
+        }
+        wasPlaying_ = ts.playing;
+        lastStep_   = engine::stepIndexAt(ts, end);
+
+        const bool    nextIsNearer = static_cast<double>(engine::sampleOfStep(ts, cur + 1) - start)
+                                   < ts.samplesPerStep * 0.5;
+        const int64_t nearest = nextIsNearer ? cur + 1 : cur;
+        stampPhrase(nearest);
+
+        if (phraseSize_ > 0 && numHeld_ == 0 && contBar_ < 0)
+        {
+            // La suite part toujours d'un premier temps : celui de la mesure suivante,
+            // ou celui qui vient de passer si la note débordait d'un pas au plus.
+            contBar_  = std::max((nearest + kStepsPerBar - 2) / kStepsPerBar,
+                                 phraseAt(phraseSize_ - 1).step / kStepsPerBar + 1);
+            nextStep_ = contBar_ * kStepsPerBar;
+        }
+
+        while (contBar_ >= 0)
+        {
+            const int64_t at = swungSampleOfStep(ts, nextStep_, swing);
+            if (at >= end) break;
+
+            const auto rel = static_cast<int>(nextStep_ - contBar_ * kStepsPerBar);
+            if (rel >= kContinueBars * kStepsPerBar)
+            {
+                clearPhrase();
+                break;
+            }
+            playContinuationStep(rel, static_cast<int>(std::max<int64_t>(0, at - start)),
+                                 ts.samplesPerStep, sink);
+            ++nextStep_;
+        }
+
+        advanceGate(numSamples, sink);
+    }
+
+    template <typename Sink>
+    void playContinuationStep(int rel, int offset, double samplesPerStep, Sink&& sink) noexcept
+    {
+        const int64_t firstBar = phraseAt(0).step / kStepsPerBar;
+        const auto&   last     = phraseAt(phraseSize_ - 1);
+        const int     length   = static_cast<int>(last.step / kStepsPerBar - firstBar + 1) * kStepsPerBar;
+        const int     pass     = rel / length;
+        const int     passes   = kContinueBars * kStepsPerBar / length;
+        const int64_t within   = firstBar * kStepsPerBar + rel % length;
+
+        for (int i = 0; i < phraseSize_; ++i)
+        {
+            const auto& p = phraseAt(i);
+            if (p.step != within) continue;
+
+            const bool isEnd = pass == passes - 1 && i == phraseSize_ - 1;
+            // Développement de la phrase : à la tierce, en miroir, un degré plus
+            // haut, puis telle quelle jusqu'à la tonique.
+            int index = p.index;
+            if (isEnd)                 index = (p.index + 3) / 7 * 7;
+            else if (pass == 0)        index = p.index + 2;
+            else if (pass < passes - 1)
+                index = pass == 1 ? 2 * phraseAt(0).index - p.index : p.index + 1;
+
+            // Reste dans un registre jouable (Do1 à Do6 environ), à l'octave.
+            while (index >= 7 && noteOfIndex(index) > 96) index -= 7;
+            while (index < 0 || noteOfIndex(index) < 24)  index += 7;
+
+            startMotifNote(offset, p.channel, noteOfIndex(index), soften(p.velocity),
+                           isEnd ? kStepsPerBar / 2 : p.length, samplesPerStep, sink);
+            return;
+        }
     }
 
     std::atomic<int>  config_       { 0 };
@@ -367,6 +580,12 @@ private:
 
     bool    startPending_ { false };
     bool    wasPlaying_   { false };
+
+    std::array<PhraseNote, kMaxPhrase> phrase_ {};   // mode Continue, dans l'ordre joué
+    int     phraseSize_   { 0 };
+    int64_t contBar_      { -1 };                 // première mesure de la suite, -1 = aucune
+    int64_t lastStep_     { 0 };                  // pas attendu au bloc suivant
+
     int64_t freePos_      { 0 };                  // horloge quand le transport est arrêté
     int64_t nextStep_     { 0 };
     int     motifNote_    { -1 };

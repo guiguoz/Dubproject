@@ -804,6 +804,7 @@ MainComponent::MainComponent()
     assistCombo_.addItem("Assistant : accord", 2);
     assistCombo_.addItem(juce::String::fromUTF8("Assistant : motif rythm\xc3\xa9"), 3);
     assistCombo_.addItem(juce::String::fromUTF8("Assistant : motif a\xc3\xa9r\xc3\xa9"), 4);
+    assistCombo_.addItem("Assistant : continuer", 5);
     assistCombo_.setSelectedId(1, juce::dontSendNotification);
     assistCombo_.onChange = [this] { updateMelodyAssistant(); };
     addAndMakeVisible(assistCombo_);
