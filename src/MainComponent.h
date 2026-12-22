@@ -6,6 +6,7 @@
 #include "engine/Analysis/FeatureExtractor.h"
 #include "engine/SceneStore.h"
 #include "dsp/SerumHost.h"
+#include "midi/MelodyAssistant.h"
 #include "midi/MidiManager.h"
 #include "midi/MidiLearnMap.h"
 #include "project/ProjectLoader.h"
@@ -114,7 +115,10 @@ private:
         if (noteOn) facade_.triggerSlot(slot);
         else        facade_.stopSlot(slot);
     } };
-    juce::MidiBuffer          ewiMidiBuffer_;
+    midi::MelodyAssistant     melodyAssistant_;
+    juce::MidiBuffer          synthMidiIn_;     // ce qui est joué (EWI + clavier)
+    juce::MidiBuffer          serumMidiBuffer_; // après l'assistant, envoyé à Serum
+    void renderMelodyAssistant(int numSamples) noexcept;
 
     // ── Serum gain rider (audio thread only) ─────────────────────────────────
     std::vector<float>       serumSnapBuf_;
@@ -197,6 +201,8 @@ private:
     // ── Info musicale (preset Serum + portée gammes) ──────────────────────────
     ui::ScaleStaffComponent scaleStaff_;
     juce::ComboBox          scaleTypeCombo_;
+    juce::ComboBox          assistCombo_;   // assistant mélodie : off / accord / motifs
+    void                    updateMelodyAssistant();
     juce::String            currentPresetName_;
     juce::Rectangle<int>    serumZone_;   // bounds du panel Serum, pour repaint ciblé
     int                     presetNameTick_ { 0 };

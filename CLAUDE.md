@@ -133,6 +133,13 @@ API : `Sampler::setSidechainPair(source, target)` / `clearSidechain()` — GUI t
 
 ### 7. Conventions importantes
 
+- **Assistant mélodie** (`midi/MelodyAssistant.h`, C++ pur, testé) : EWI et clavier MIDI →
+  `MidiManager::consumeSynthMidi` → assistant (off / accord / motif rythmé / motif aéré) →
+  `serumMidiBuffer_` → Serum. Tonalité = KEY + MODE du projet (Dorian si la gamme affichée est
+  Dorian et le mode Minor). `render()` lit `facade_.transportSnapshot()` et doit donc tourner
+  AVANT `facade_.processBlock()`. Mode non sauvegardé dans `.saxfx`.
+- **Clavier MIDI** : note mappée à un slot → sampler, sinon → Serum. CC non transmis à Serum
+  sauf CC1 (CC64 = panic).
 - **`processAdd` = wet-only additif** : ne pas remplacer le buffer de sortie.
 - **Delay sends** : configurés par l'IA (`SmartSamplerEngine::onTypesDetected`), ne pas
   exposer de contrôles manuels pour ces paramètres.

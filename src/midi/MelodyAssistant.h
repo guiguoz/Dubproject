@@ -1,0 +1,380 @@
+#pragma once
+
+#include "engine/Transport.h"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+
+namespace midi {
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MelodyAssistant
+//
+// S'intercale entre l'instrument (clavier MIDI ou EWI) et Serum. À partir d'UNE
+// note jouée et de la tonalité du projet :
+//   Off   → la note passe telle quelle.
+//   Chord → note + tierce + quinte, prises dans la gamme.
+//   Motif → phrase construite sur la note, calée sur les doubles-croches du
+//           transport (horloge libre au BPM si arrêté). Deux densités : Motif
+//           (rythmé, 1 mesure) et SparseMotif (aéré, 2 mesures).
+//
+// Dès que l'assistant est actif, une note hors gamme est ramenée à la note de gamme juste en
+// dessous. Sans tonalité (root < 0), l'assistant se comporte comme Off.
+//
+// C++ pur (pas de JUCE) pour être testable. Threads : setConfig / requestReset
+// depuis n'importe quel thread, tout le reste sur l'audio thread. Aucune
+// allocation, aucun lock.
+//
+// Ordre d'appel par bloc : beginBlock → noteOn / noteOff → render.
+// `sink(int offset, bool on, int channel, int note, int velocity)` reçoit les
+// notes à envoyer au synthé.
+// ─────────────────────────────────────────────────────────────────────────────
+class MelodyAssistant
+{
+public:
+    enum class Mode  { Off = 0, Chord = 1, Motif = 2, SparseMotif = 3 };
+    enum class Scale { Major = 0, Minor = 1, Dorian = 2 };
+
+    // root : 0=C … 11=B, -1 = aucune tonalité.
+    void setConfig(Mode mode, int root, Scale scale) noexcept
+    {
+        const bool hasKey = root >= 0 && root < 12;
+        const int packed = (hasKey ? static_cast<int>(mode) : 0)
+                         | ((hasKey ? root : 0) << 4)
+                         | (static_cast<int>(scale) << 8);
+        config_.store(packed, std::memory_order_relaxed);
+    }
+
+    // Coupe toutes les notes au prochain bloc (panic).
+    void requestReset() noexcept { resetPending_.store(true, std::memory_order_release); }
+
+    // ── Théorie (fonctions pures) ────────────────────────────────────────────
+
+    // Ramène une note dans la gamme (vers le bas, d'un demi-ton au plus).
+    static int snapToScale(int note, int root, Scale scale) noexcept
+    {
+        // Une gamme à 7 notes n'a jamais deux notes consécutives manquantes.
+        return degreeOf(note, root, scale) >= 0 ? note : note - 1;
+    }
+
+    // Note située `steps` degrés au-dessus d'une note DÉJÀ dans la gamme.
+    static int stepInScale(int note, int steps, int root, Scale scale) noexcept
+    {
+        const auto& iv = intervals(scale);
+        const int degree = degreeOf(note, root, scale);
+        const int target = degree + steps;
+        return note - iv[static_cast<std::size_t>(degree)]
+                    + iv[static_cast<std::size_t>(target % 7)] + 12 * (target / 7);
+    }
+
+    // Quinte de l'accord. Sur le degré dont la quinte est diminuée (dissonante),
+    // on prend la sixte : l'accord devient un renversement majeur, consonant.
+    static int fifthOf(int note, int root, Scale scale) noexcept
+    {
+        const int fifth = stepInScale(note, 4, root, scale);
+        return fifth - note == 6 ? stepInScale(note, 5, root, scale) : fifth;
+    }
+
+    // ── Audio thread ─────────────────────────────────────────────────────────
+
+    // Applique un éventuel changement de mode/tonalité ou un reset.
+    template <typename Sink>
+    void beginBlock(Sink&& sink) noexcept
+    {
+        const int  packed = config_.load(std::memory_order_relaxed);
+        const auto mode   = static_cast<Mode>(packed & 0xF);
+        root_  = (packed >> 4) & 0xF;
+        scale_ = static_cast<Scale>(packed >> 8);
+
+        const bool reset = resetPending_.exchange(false, std::memory_order_acquire);
+        if (reset || mode != mode_)
+            releaseAll(sink);
+        mode_ = mode;
+    }
+
+    template <typename Sink>
+    void noteOn(int channel, int note, int velocity, Sink&& sink) noexcept
+    {
+        removeHeld(channel, note, sink);          // double note-on sans note-off
+        if (numHeld_ == kMaxHeld)
+            removeHeld(held_[0].channel, held_[0].note, sink);
+
+        Held h;
+        h.channel  = channel;
+        h.note     = note;
+        h.velocity = velocity;
+
+        if (isMotif(mode_))
+        {
+            startPending_ = true;                 // joué par render()
+        }
+        else if (mode_ == Mode::Chord)
+        {
+            const int base = snapToScale(note, root_, scale_);
+            addVoice(h, base, velocity, sink);
+            addVoice(h, stepInScale(base, 2, root_, scale_), soften(velocity), sink);
+            addVoice(h, fifthOf(base, root_, scale_),        soften(velocity), sink);
+        }
+        else
+        {
+            addVoice(h, note, velocity, sink);
+        }
+        held_[static_cast<std::size_t>(numHeld_++)] = h;
+    }
+
+    template <typename Sink>
+    void noteOff(int channel, int note, Sink&& sink) noexcept
+    {
+        removeHeld(channel, note, sink);
+        // Il reste une note tenue : la phrase continue dessus, sans repartir.
+        if (numHeld_ == 0)
+            stopMotifNote(0, sink);
+    }
+
+    template <typename Sink>
+    void releaseAll(Sink&& sink) noexcept
+    {
+        while (numHeld_ > 0)
+            removeHeld(held_[0].channel, held_[0].note, sink);
+        stopMotifNote(0, sink);
+        startPending_ = false;
+    }
+
+    // Joue la phrase sur [ts.samplePos, ts.samplePos + numSamples).
+    // `ts` : snapshot pris AVANT Transport::advance() pour ce bloc.
+    template <typename Sink>
+    void render(engine::TransportState ts, float swing, int numSamples, Sink&& sink) noexcept
+    {
+        const bool playing = ts.playing;
+        if (!isMotif(mode_) || numHeld_ == 0 || ts.samplesPerStep <= 1.0)
+        {
+            wasPlaying_ = playing;
+            return;
+        }
+
+        // Play ou stop pendant qu'une note est tenue : la phrase repart.
+        if (playing != wasPlaying_)
+            startPending_ = true;
+        wasPlaying_ = playing;
+
+        if (!playing)
+        {
+            if (startPending_) freePos_ = 0;
+            ts.samplePos = freePos_;
+            freePos_ += numSamples;
+        }
+
+        const int64_t start = ts.samplePos;
+        const int64_t end   = start + numSamples;
+        const int64_t cur   = engine::stepIndexAt(ts, start);
+
+        if (startPending_)
+        {
+            // Première note tout de suite (aucune latence ressentie). Jouée juste
+            // avant un pas, elle compte pour ce pas : pas de doublon.
+            startPending_ = false;
+            const double toNext = static_cast<double>(engine::sampleOfStep(ts, cur + 1) - start);
+            phraseBase_ = toNext < ts.samplesPerStep * 0.5 ? cur + 1 : cur;
+            nextStep_   = phraseBase_ + 1;
+            playPhraseStep(0, 0, ts.samplesPerStep, sink);
+        }
+        else if (nextStep_ < cur - 1 || nextStep_ > cur + 2)
+        {
+            // La grille a bougé (BPM changé, retour à 0) : on garde la place
+            // dans la phrase et on se recale sur le prochain pas.
+            const int64_t shift = cur + 1 - nextStep_;
+            nextStep_   += shift;
+            phraseBase_ += shift;
+        }
+
+        // Borné sous 1 pas : un pas swingué reste avant le pas suivant.
+        const double sw = std::clamp(static_cast<double>(swing), 0.0, 0.95);
+        for (;;)
+        {
+            int64_t at = engine::sampleOfStep(ts, nextStep_);
+            if ((nextStep_ & 1) != 0)
+                at += static_cast<int64_t>(std::round(sw * ts.samplesPerStep));
+            if (at >= end) break;
+
+            const int offset = static_cast<int>(std::max<int64_t>(0, at - start));
+            playPhraseStep(static_cast<int>((nextStep_ - phraseBase_) % kPhraseSteps),
+                           offset, ts.samplesPerStep, sink);
+            ++nextStep_;
+        }
+
+        if (motifNote_ >= 0)
+        {
+            if (motifGate_ < numSamples) stopMotifNote(motifGate_, sink);
+            else                         motifGate_ -= numSamples;
+        }
+    }
+
+private:
+    static constexpr int kMaxHeld     = 16;
+    static constexpr int kPhraseSteps = 32;
+
+    enum class Tone : uint8_t { Rest, Root, Second, Third, Fifth, Octave };
+    struct PhraseStep { Tone tone; uint8_t length; };   // durée en doubles-croches
+
+    static bool isMotif(Mode m) noexcept { return m == Mode::Motif || m == Mode::SparseMotif; }
+
+    static PhraseStep phraseStep(Mode mode, int index) noexcept
+    {
+        static constexpr PhraseStep r { Tone::Rest, 0 };
+        // Rythmé : une mesure, répétée.
+        static constexpr std::array<PhraseStep, 16> busy {{
+            { Tone::Root, 2 },   r, r, { Tone::Fifth, 1 },
+            r, r, { Tone::Third, 2 },  r,
+            { Tone::Root, 1 },   r, { Tone::Fifth, 2 }, r,
+            { Tone::Octave, 1 }, r, { Tone::Second, 2 }, r
+        }};
+        // Aéré (dub) : deux mesures, à contretemps, avec de vrais silences.
+        static constexpr std::array<PhraseStep, kPhraseSteps> sparse {{
+            { Tone::Root, 3 },   r, r, r,
+            r, r, { Tone::Third, 1 },  r,
+            r, r, { Tone::Fifth, 4 },  r,
+            r, r, r, r,
+            r, r, r, { Tone::Root, 2 },
+            r, r, { Tone::Octave, 5 }, r,
+            r, r, r, r,
+            r, r, r, r
+        }};
+        const auto i = static_cast<std::size_t>(index);
+        return mode == Mode::SparseMotif ? sparse[i] : busy[i % busy.size()];
+    }
+
+    static const std::array<int, 7>& intervals(Scale s) noexcept
+    {
+        static constexpr std::array<int, 7> major  { 0, 2, 4, 5, 7, 9, 11 };
+        static constexpr std::array<int, 7> minor  { 0, 2, 3, 5, 7, 8, 10 };
+        static constexpr std::array<int, 7> dorian { 0, 2, 3, 5, 7, 9, 10 };
+        return s == Scale::Major ? major : s == Scale::Minor ? minor : dorian;
+    }
+
+    // Degré 0-6 de la note dans la gamme, -1 si hors gamme.
+    static int degreeOf(int note, int root, Scale scale) noexcept
+    {
+        const int pc = (note - root + 24) % 12;
+        const auto& iv = intervals(scale);
+        for (int d = 0; d < 7; ++d)
+            if (iv[static_cast<std::size_t>(d)] == pc) return d;
+        return -1;
+    }
+
+    static int soften(int velocity) noexcept { return std::max(1, velocity * 4 / 5); }
+
+    struct Held
+    {
+        int channel = 1, note = 0, velocity = 0;
+        int numVoices = 0;
+        std::array<int, 3> voices {};             // notes réellement envoyées
+    };
+
+    // Deux notes tenues peuvent partager une voix (La et Do ont Do et Mi en
+    // commun) : le note-off ne part qu'au dernier relâchement.
+    uint8_t& voiceCount(int channel, int note) noexcept
+    {
+        return voiceCount_[static_cast<std::size_t>(((channel - 1) & 0xF) * 128 + note)];
+    }
+
+    template <typename Sink>
+    void startVoice(int offset, int channel, int note, int velocity, Sink&& sink) noexcept
+    {
+        auto& count = voiceCount(channel, note);
+        if (count > 0) sink(offset, false, channel, note, 0);
+        ++count;
+        sink(offset, true, channel, note, velocity);
+    }
+
+    template <typename Sink>
+    void stopVoice(int offset, int channel, int note, Sink&& sink) noexcept
+    {
+        auto& count = voiceCount(channel, note);
+        if (count > 0 && --count == 0) sink(offset, false, channel, note, 0);
+    }
+
+    template <typename Sink>
+    void addVoice(Held& h, int note, int velocity, Sink&& sink) noexcept
+    {
+        if (note < 0 || note > 127) return;
+        h.voices[static_cast<std::size_t>(h.numVoices++)] = note;
+        startVoice(0, h.channel, note, velocity, sink);
+    }
+
+    template <typename Sink>
+    void removeHeld(int channel, int note, Sink&& sink) noexcept
+    {
+        for (int i = 0; i < numHeld_; ++i)
+        {
+            const Held h = held_[static_cast<std::size_t>(i)];
+            if (h.channel != channel || h.note != note) continue;
+            for (int v = 0; v < h.numVoices; ++v)
+                stopVoice(0, h.channel, h.voices[static_cast<std::size_t>(v)], sink);
+            for (int j = i + 1; j < numHeld_; ++j)
+                held_[static_cast<std::size_t>(j - 1)] = held_[static_cast<std::size_t>(j)];
+            --numHeld_;
+            return;
+        }
+    }
+
+    template <typename Sink>
+    void stopMotifNote(int offset, Sink&& sink) noexcept
+    {
+        if (motifNote_ < 0) return;
+        stopVoice(offset, motifChannel_, motifNote_, sink);
+        motifNote_ = -1;
+    }
+
+    template <typename Sink>
+    void playPhraseStep(int index, int offset, double samplesPerStep, Sink&& sink) noexcept
+    {
+        const PhraseStep step = phraseStep(mode_, index);
+        if (step.tone == Tone::Rest) return;
+
+        const Held& h = held_[static_cast<std::size_t>(numHeld_ - 1)];   // dernière jouée
+        const int base = snapToScale(h.note, root_, scale_);
+        int note = base;
+        switch (step.tone)
+        {
+            case Tone::Second: note = stepInScale(base, 1, root_, scale_); break;
+            case Tone::Third:  note = stepInScale(base, 2, root_, scale_); break;
+            case Tone::Fifth:  note = fifthOf(base, root_, scale_);        break;
+            case Tone::Octave: note = base + 12;                           break;
+            case Tone::Root:
+            case Tone::Rest:   break;
+        }
+
+        stopMotifNote(std::min(offset, motifGate_), sink);
+        if (note < 0 || note > 127) return;
+        startVoice(offset, h.channel, note, index == 0 ? h.velocity : soften(h.velocity), sink);
+        motifNote_    = note;
+        motifChannel_ = h.channel;
+        motifGate_    = offset + static_cast<int>(step.length * samplesPerStep * 0.9);
+    }
+
+    std::atomic<int>  config_       { 0 };
+    std::atomic<bool> resetPending_ { false };
+
+    // Audio thread uniquement
+    Mode  mode_  { Mode::Off };
+    int   root_  { 0 };
+    Scale scale_ { Scale::Major };
+
+    std::array<Held, kMaxHeld>    held_ {};       // de la plus ancienne à la plus récente
+    int                           numHeld_ { 0 };
+    std::array<uint8_t, 16 * 128> voiceCount_ {};
+
+    bool    startPending_ { false };
+    bool    wasPlaying_   { false };
+    int64_t freePos_      { 0 };                  // horloge quand le transport est arrêté
+    int64_t phraseBase_   { 0 };                  // pas où la phrase a commencé
+    int64_t nextStep_     { 0 };
+    int     motifNote_    { -1 };
+    int     motifChannel_ { 1 };
+    int     motifGate_    { 0 };                  // samples restants, depuis le début du bloc
+};
+
+} // namespace midi

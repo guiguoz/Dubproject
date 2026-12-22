@@ -805,8 +805,18 @@ MainComponent::MainComponent()
     scaleTypeCombo_.onChange = [this] {
         const auto t = static_cast<ui::ScaleType>(scaleTypeCombo_.getSelectedId() - 1);
         scaleStaff_.setKey(masterKeyRoot_, t);
+        updateMelodyAssistant();
     };
     addAndMakeVisible(scaleTypeCombo_);
+
+    assistCombo_.addItem("Assistant : off",    1);
+    assistCombo_.addItem("Assistant : accord", 2);
+    assistCombo_.addItem(juce::String::fromUTF8("Assistant : motif rythm\xc3\xa9"), 3);
+    assistCombo_.addItem(juce::String::fromUTF8("Assistant : motif a\xc3\xa9r\xc3\xa9"), 4);
+    assistCombo_.setSelectedId(1, juce::dontSendNotification);
+    assistCombo_.onChange = [this] { updateMelodyAssistant(); };
+    addAndMakeVisible(assistCombo_);
+    updateMelodyAssistant();
     addAndMakeVisible(scaleStaff_);
     scaleStaff_.setKey(masterKeyRoot_, ui::ScaleType::Major);
 
@@ -907,6 +917,32 @@ void MainComponent::applyMasterKey()
         const auto t = static_cast<ui::ScaleType>(scaleTypeCombo_.getSelectedId() - 1);
         scaleStaff_.setKey(masterKeyRoot_, t);  // -1 = Aucune → rebuildNoteInfos() efface la portée
     }
+    updateMelodyAssistant();
+}
+
+void MainComponent::updateMelodyAssistant()
+{
+    using Assist = midi::MelodyAssistant;
+
+    // Sans tonalité, l'assistant n'a pas de gamme où prendre ses notes.
+    const bool hasKey = masterKeyRoot_ >= 0;
+    if (hasKey != assistCombo_.isEnabled())
+    {
+        assistCombo_.setEnabled(hasKey);
+        assistCombo_.setSelectedId(0, juce::dontSendNotification);   // force le rafraîchissement du texte
+        assistCombo_.changeItemText(1, hasKey ? juce::String("Assistant : off")
+                                              : juce::String::fromUTF8("Assistant : choisir une tonalit\xc3\xa9"));
+        assistCombo_.setSelectedId(1, juce::dontSendNotification);
+    }
+
+    // Majeur/mineur vient de la tonalité du projet. La gamme affichée ne compte
+    // que pour Dorian, qui remplace le mineur naturel.
+    const bool dorian = scaleTypeCombo_.getSelectedId() - 1 == static_cast<int>(ui::ScaleType::Dorian);
+    const auto scale  = masterKeyMajor_ ? Assist::Scale::Major
+                      : dorian          ? Assist::Scale::Dorian
+                                        : Assist::Scale::Minor;
+    melodyAssistant_.setConfig(static_cast<Assist::Mode>(assistCombo_.getSelectedId() - 1),
+                               masterKeyRoot_, scale);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1270,6 +1306,8 @@ void MainComponent::triggerPanic() noexcept
 {
     facade_.stopAllSlots(engine::StopMode::Instant);
     facade_.stop();
+    melodyAssistant_.requestReset();   // sinon un motif tenu continuerait
+    serumHost_.sendAllNotesOff();
 }
 
 void MainComponent::doAutosave()
@@ -1475,6 +1513,9 @@ void MainComponent::prepareToPlay(int samplesPerBlockExpected, double sampleRate
 
     serumSnapBuf_.assign(samplesPerBlockExpected, 0.f);
 
+    synthMidiIn_.ensureSize(4096);       // pas d'allocation dans le callback audio
+    serumMidiBuffer_.ensureSize(4096);
+
     {
         juce::AudioDeviceManager::AudioDeviceSetup setup;
         deviceManager.getAudioDeviceSetup(setup);
@@ -1560,6 +1601,36 @@ void MainComponent::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
     lastKnownSetup_ = newSetup;
 }
 
+// Audio thread — avant facade_.processBlock(), qui avance le transport.
+void MainComponent::renderMelodyAssistant(int numSamples) noexcept
+{
+    serumMidiBuffer_.clear();
+    const auto send = [this](int offset, bool on, int channel, int note, int velocity)
+    {
+        serumMidiBuffer_.addEvent(
+            on ? juce::MidiMessage::noteOn(channel, note, static_cast<juce::uint8>(velocity))
+               : juce::MidiMessage::noteOff(channel, note),
+            offset);
+    };
+
+    melodyAssistant_.beginBlock(send);
+    for (const auto meta : synthMidiIn_)
+    {
+        const auto msg = meta.getMessage();
+        if (msg.isNoteOn())
+            melodyAssistant_.noteOn(msg.getChannel(), msg.getNoteNumber(), msg.getVelocity(), send);
+        else if (msg.isNoteOff())
+            melodyAssistant_.noteOff(msg.getChannel(), msg.getNoteNumber(), send);
+        else
+        {
+            if (msg.isAllNotesOff() || msg.isAllSoundOff())
+                melodyAssistant_.releaseAll(send);
+            serumMidiBuffer_.addEvent(msg, 0);
+        }
+    }
+    melodyAssistant_.render(facade_.transportSnapshot(), facade_.getSwing(), numSamples, send);
+}
+
 void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill)
 {
     auto* device = deviceManager.getCurrentAudioDevice();
@@ -1586,9 +1657,10 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
                                std::memory_order_relaxed);
     }
 
-    // Drain EWI MIDI for this block and forward to Serum synth
-    ewiMidiBuffer_.clear();
-    midiManager_.consumeEwiMidi(ewiMidiBuffer_, numSamples);
+    // Notes jouées (EWI ou clavier) → assistant mélodie → Serum
+    synthMidiIn_.clear();
+    midiManager_.consumeSynthMidi(synthMidiIn_, numSamples);
+    renderMelodyAssistant(numSamples);
 
     // Capture l'entrée dry (EWI/sax) avant que le rendu V2 n'écrase le buffer.
     // Utilisée par facade_.processBlock comme bus d'entrée externe.
@@ -1605,7 +1677,7 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
     else
         std::copy(left, left + numSamples, v2InputScratchR_.begin());
 
-    serumHost_.processBlock(ewiMidiBuffer_);
+    serumHost_.processBlock(serumMidiBuffer_);
 
     if (numCh >= 2)
     {
@@ -2319,7 +2391,9 @@ void MainComponent::resized()
 
     // Panel droit — portée musicale
     const int staffLeft = 16 + halfW + 8;
-    scaleTypeCombo_.setBounds(staffLeft, kInfoZoneTop, halfW, 22);
+    const int comboW = (halfW - 4) / 2;
+    scaleTypeCombo_.setBounds(staffLeft, kInfoZoneTop, comboW, 22);
+    assistCombo_.setBounds(staffLeft + comboW + 4, kInfoZoneTop, halfW - comboW - 4, 22);
     scaleStaff_.setBounds(staffLeft, kInfoZoneTop + 26, halfW, kInfoZoneH - 26);
 
     // Step sequencer poussé sous la zone info

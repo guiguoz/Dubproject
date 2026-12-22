@@ -13,8 +13,10 @@ namespace midi {
 // MidiManager
 //
 // Listens to all active MIDI input devices via JUCE.
-// Routes note-on/off to the sampler via a callback (`onSamplerNote`).
-// Routes EWI events (all messages from the designated EWI device) via
+// Every MIDI input is enabled at startup and when plugged in later.
+// Notes mapped to a slot go to the sampler via a callback (`onSamplerNote`).
+// Everything meant for the synth (all EWI messages, and unmapped notes, pitch
+// bend, mod wheel and aftertouch from any other device) goes through an
 // AbstractFifo — lock-free between the MIDI system thread and the audio thread.
 //
 // EWI-specific signals captured:
@@ -43,9 +45,9 @@ public:
     // e.g. "EWI" matches "AKAI EWI USB".
     void setEwiDeviceName(const juce::String& name) noexcept;
 
-    // ── EWI MIDI drain (audio thread) ────────────────────────────────────────
-    // Drain buffered EWI MIDI events into dest. Lock-free.
-    void consumeEwiMidi(juce::MidiBuffer& dest, int numSamples) noexcept;
+    // ── Synth MIDI drain (audio thread) ──────────────────────────────────────
+    // Drain buffered synth events (EWI + keyboard) into dest. Lock-free.
+    void consumeSynthMidi(juce::MidiBuffer& dest, int numSamples) noexcept;
 
     // Latest CC2 breath value, updated by MIDI system thread, read by audio thread.
     float lastBreath() const noexcept
@@ -72,6 +74,8 @@ private:
     void handleIncomingMidiMessage(juce::MidiInput* source,
                                    const juce::MidiMessage& message) override;
 
+    void enableNewDevices();
+    void pushToSynth(const juce::MidiMessage& message) noexcept;
     bool isEwiDevice(const juce::String& deviceName) const noexcept;
 
     std::function<void(int slot, bool noteOn)> onSamplerNote_;
@@ -81,10 +85,16 @@ private:
     // EWI device name filter (set from GUI thread, read from MIDI thread)
     juce::String ewiDeviceName_ { "EWI" };
 
-    // Lock-free EWI MIDI queue (MIDI system thread → audio thread)
-    static constexpr int kEwiQueueSize = 128;
-    juce::AbstractFifo                            ewiAbstractFifo_ { kEwiQueueSize };
-    std::array<juce::MidiMessage, kEwiQueueSize>  ewiMessages_;
+    // Message thread only: inputs already seen, so that an input the user
+    // unticks in the audio settings is not switched back on.
+    juce::StringArray             knownDevices_;
+    juce::MidiDeviceListConnection deviceListConnection_;
+
+    // Lock-free synth MIDI queue (MIDI system thread → audio thread).
+    // Single producer: AudioDeviceManager serialises callbacks from all devices.
+    static constexpr int kSynthQueueSize = 128;
+    juce::AbstractFifo                              synthFifo_ { kSynthQueueSize };
+    std::array<juce::MidiMessage, kSynthQueueSize>  synthMessages_;
 
     // CC2 breath [0..1] — written MIDI thread, read audio thread
     std::atomic<float> lastBreath_ { 0.f };
