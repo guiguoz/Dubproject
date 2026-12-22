@@ -142,8 +142,8 @@ API : `Sampler::setSidechainPair(source, target)` / `clearSidechain()` — GUI t
   Dorian et le mode Minor). `render()` lit `facade_.transportSnapshot()` et doit donc tourner
   AVANT `facade_.processBlock()`. Mode non sauvegardé dans `.saxfx`.
   En lecture, les motifs sont calés sur la mesure (`pas du transport % 32`), pas sur l'appui.
-  « Continuer » retient les 2 dernières mesures jouées et les prolonge 4 mesures dès la mesure qui
-  suit le relâchement ; rejouer reprend la main.
+  « Continuer » retient les 4 dernières mesures jouées et les prolonge 4 à 8 mesures, à partir d'un
+  premier temps, après un silence adapté au débit (`largestGap()`) ; rejouer reprend la main.
 - **Clavier à l'écran** (`keyboard_`, zone SERUM) : `MidiManager::playSynth` → même chemin que le
   clavier MIDI, donc par l'assistant. Le clavier dessiné dans la fenêtre de Serum, lui, reste dans
   le plugin : l'app ne voit pas ces notes.

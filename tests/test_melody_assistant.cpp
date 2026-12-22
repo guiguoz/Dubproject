@@ -430,10 +430,44 @@ TEST_CASE("MelodyAssistant -- continuer : phrase a cheval sur la mesure gardee e
     r.assistant.setConfig(Mode::Continue, kA, Scale::Minor);
     r.run(6000 * 8);
     r.on(57); r.run(6000 * 4); r.off(57);
-    r.run(6000 * 6);                                 // la suite vient de demarrer
+    r.run(6000 * 6);                                 // deborde sur la mesure suivante
     r.on(60); r.run(6000 * 4); r.off(60);
-    r.run(6000 * 10 + 6000 * 16);
+    r.run(6000 * 36);
     const auto ons = r.ons();
-    REQUIRE(ons[ons.size() - 1].note == 60);         // La transpose a la tierce, au pas 8
-    REQUIRE(ons[ons.size() - 1].time == 6000 * 40);
+    REQUIRE(ons[ons.size() - 1].note == 60);         // La transpose a la tierce, pas 8 de la suite (48)
+    REQUIRE(ons[ons.size() - 1].time == 6000 * 56);
+    REQUIRE(ons.size() == 3);
+}
+
+TEST_CASE("MelodyAssistant -- continuer : jeu lent a la souris, la suite attend la fin", "[assist]")
+{
+    // 128 BPM, une note toutes les 0,4 a 1 s : la phrase passe plusieurs mesures.
+    for (double gap : { 0.4, 0.6, 0.8, 1.0 })
+        for (int startMs = 0; startMs < 1900; startMs += 100)
+        {
+            Rig r;
+            r.transport.setBpm(128);
+            r.transport.play();
+            r.assistant.setConfig(Mode::Continue, kA, Scale::Minor);
+            r.run(48LL * startMs, 480);
+            const std::vector<int> played { 57, 60, 64, 62 };
+            for (int note : played)
+            {
+                r.on(note);
+                r.run(48000 / 5, 480);
+                r.off(note);
+                r.run(static_cast<int64_t>(48000 * (gap - 0.2)), 480);
+            }
+            REQUIRE(r.ons().size() == played.size());      // rien ne s'est intercale
+            r.run(48000 * 25, 480);
+            // Deux passages au moins, avec toutes les notes ; premier : a la tierce.
+            const auto ons = r.ons();
+            REQUIRE(ons.size() >= 3 * played.size());
+            REQUIRE(ons[4].note == 60);
+            REQUIRE(ons[5].note == 64);
+            REQUIRE(ons[6].note == 67);
+            REQUIRE(ons[7].note == 65);
+            REQUIRE(ons.back().note % 12 == kA);
+            REQUIRE(r.soundingNotes().empty());
+        }
 }

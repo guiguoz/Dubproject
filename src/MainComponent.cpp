@@ -929,7 +929,9 @@ void MainComponent::updateMidiMonitor()
 
     midiMonitorLabel_.setText(lastNotesIn_.isEmpty()
                                   ? midiManager_.deviceStatus()
-                                  : juce::String::fromUTF8("Jou\xc3\xa9 : ") + lastNotesIn_
+                                  : (melodyAssistant_.isContinuing()
+                                         ? juce::String("L'assistant continue")
+                                         : juce::String::fromUTF8("Jou\xc3\xa9 : ") + lastNotesIn_)
                                         + juce::String::fromUTF8("   \xe2\x86\x92   Serum : ") + lastNotesOut_,
                               juce::dontSendNotification);
 }

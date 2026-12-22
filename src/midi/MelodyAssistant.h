@@ -22,8 +22,9 @@ namespace midi {
 //           (rythmé, 1 mesure) et SparseMotif (aéré, 2 mesures).
 //           En lecture, la phrase suit la mesure : après la première note, elle
 //           reprend là où en est la mesure, quel que soit le moment de l'appui.
-//   Continue → ce qui est joué passe tel quel et est retenu (2 dernières mesures).
-//           À la mesure qui suit, la phrase est prolongée sur 4 mesures : même rythme,
+//   Continue → ce qui est joué passe tel quel et est retenu (4 dernières mesures).
+//           Après un silence adapté au débit du jeu, la phrase est prolongée à la
+//           mesure sur 4 mesures (8 si elle en dure plus de 2) : même rythme,
 //           mélodie déplacée dans la gamme, fin sur la tonique. Rejouer reprend
 //           la main immédiatement.
 //
@@ -53,6 +54,9 @@ public:
                          | (static_cast<int>(scale) << 8);
         config_.store(packed, std::memory_order_relaxed);
     }
+
+    // Vrai pendant que l'assistant joue la suite (mode Continue). Tout thread.
+    bool isContinuing() const noexcept { return continuing_.load(std::memory_order_relaxed); }
 
     // Coupe toutes les notes au prochain bloc (panic).
     void requestReset() noexcept { resetPending_.store(true, std::memory_order_release); }
@@ -231,8 +235,9 @@ private:
     struct PhraseStep { Tone tone; uint8_t length; };   // durée en doubles-croches
 
     static constexpr int kStepsPerBar    = 16;
-    static constexpr int kMaxPhrase      = 2 * kStepsPerBar;   // une note par pas, 2 mesures
-    static constexpr int kContinueBars   = 4;
+    static constexpr int kMaxPhraseBars  = 4;
+    static constexpr int kMaxPhrase      = kMaxPhraseBars * kStepsPerBar;   // une note par pas
+    static constexpr int kDefaultGap     = 8;                  // débit supposé après une seule note
     static constexpr int kStepsPerBeat   = 4;
 
     // Note retenue en mode Continue. `index` : rang dans la gamme (7 par octave).
@@ -422,6 +427,7 @@ private:
     {
         phraseSize_ = 0;
         contBar_    = -1;
+        continuing_.store(false, std::memory_order_relaxed);
     }
 
     void erasePhraseNote(int i) noexcept
@@ -451,6 +457,26 @@ private:
         return false;
     }
 
+    // Plus grand écart entre deux notes de la phrase, en pas (une mesure au plus).
+    int64_t largestGap() noexcept
+    {
+        if (phraseSize_ < 2) return kDefaultGap;
+        int64_t gap = 0;
+        for (int i = 1; i < phraseSize_; ++i)
+            gap = std::max(gap, phraseAt(i).step - phraseAt(i - 1).step);
+        return std::min<int64_t>(gap, kStepsPerBar);
+    }
+
+    // Longueur de la phrase : 1, 2 ou 4 mesures (3 → 4, pour rester carré).
+    int phraseBars() noexcept
+    {
+        const auto bars = static_cast<int>(phraseAt(phraseSize_ - 1).step / kStepsPerBar
+                                           - phraseAt(0).step / kStepsPerBar) + 1;
+        return bars == 3 ? 4 : bars;
+    }
+
+    int phrasePasses() noexcept { return std::max(2, 4 / phraseBars()); }
+
     // Date les notes jouées et relâchées pendant ce bloc (`step` = pas le plus proche).
     void stampPhrase(int64_t step) noexcept
     {
@@ -470,9 +496,9 @@ private:
                 q.heldNote = -1;
             }
         }
-        // Seules les 2 dernières mesures jouées comptent.
+        // Seules les dernières mesures jouées comptent.
         while (phraseSize_ > 0
-               && phraseAt(0).step / kStepsPerBar < phraseAt(phraseSize_ - 1).step / kStepsPerBar - 1)
+               && phraseAt(0).step / kStepsPerBar < phraseAt(phraseSize_ - 1).step / kStepsPerBar - (kMaxPhraseBars - 1))
             erasePhraseNote(0);
     }
 
@@ -506,10 +532,15 @@ private:
 
         if (phraseSize_ > 0 && numHeld_ == 0 && contBar_ < 0)
         {
-            // La suite part toujours d'un premier temps : celui de la mesure suivante,
-            // ou celui qui vient de passer si la note débordait d'un pas au plus.
-            contBar_  = std::max((nearest + kStepsPerBar - 2) / kStepsPerBar,
-                                 phraseAt(phraseSize_ - 1).step / kStepsPerBar + 1);
+            // La suite part toujours d'un premier temps, et seulement si la note
+            // suivante est clairement en retard sur le débit de la phrase : sinon
+            // elle couperait la parole à quelqu'un qui joue lentement.
+            const int64_t lastOnset = phraseAt(phraseSize_ - 1).step;
+            const int64_t gap       = largestGap();
+            const int64_t earliest  = lastOnset + gap + std::max<int64_t>(kStepsPerBeat, gap / 2);
+            // `nearest - 1` : une note qui déborde d'un pas sur la mesure est tolérée.
+            contBar_  = std::max((std::max(earliest, nearest - 1) + kStepsPerBar - 1) / kStepsPerBar,
+                                 lastOnset / kStepsPerBar + 1);
             nextStep_ = contBar_ * kStepsPerBar;
         }
 
@@ -519,7 +550,7 @@ private:
             if (at >= end) break;
 
             const auto rel = static_cast<int>(nextStep_ - contBar_ * kStepsPerBar);
-            if (rel >= kContinueBars * kStepsPerBar)
+            if (rel >= phrasePasses() * phraseBars() * kStepsPerBar)
             {
                 clearPhrase();
                 break;
@@ -529,6 +560,7 @@ private:
             ++nextStep_;
         }
 
+        continuing_.store(contBar_ >= 0 && nextStep_ > contBar_ * kStepsPerBar, std::memory_order_relaxed);
         advanceGate(numSamples, sink);
     }
 
@@ -536,10 +568,9 @@ private:
     void playContinuationStep(int rel, int offset, double samplesPerStep, Sink&& sink) noexcept
     {
         const int64_t firstBar = phraseAt(0).step / kStepsPerBar;
-        const auto&   last     = phraseAt(phraseSize_ - 1);
-        const int     length   = static_cast<int>(last.step / kStepsPerBar - firstBar + 1) * kStepsPerBar;
+        const int     length   = phraseBars() * kStepsPerBar;
         const int     pass     = rel / length;
-        const int     passes   = kContinueBars * kStepsPerBar / length;
+        const int     passes   = phrasePasses();
         const int64_t within   = firstBar * kStepsPerBar + rel % length;
 
         for (int i = 0; i < phraseSize_; ++i)
@@ -568,6 +599,7 @@ private:
 
     std::atomic<int>  config_       { 0 };
     std::atomic<bool> resetPending_ { false };
+    std::atomic<bool> continuing_   { false };
 
     // Audio thread uniquement
     Mode  mode_  { Mode::Off };
