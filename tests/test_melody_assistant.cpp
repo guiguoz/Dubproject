@@ -1,6 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include "midi/MelodyAssistant.h"
 
+#include <algorithm>
+#include <cstdlib>
 #include <map>
 #include <vector>
 
@@ -317,4 +319,155 @@ TEST_CASE("MelodyAssistant -- BPM, play et stop pendant une note tenue", "[assis
     r.run(6000);
     r.off(57);
     REQUIRE(r.soundingNotes().empty());
+}
+
+TEST_CASE("MelodyAssistant -- continuer prolonge la phrase, finit sur la tonique", "[assist]")
+{
+    for (bool playing : { false, true })
+        for (int block : { 64, 441, 5000 })
+        {
+            Rig r;
+            if (playing) r.transport.play();
+            r.assistant.setConfig(Mode::Continue, kA, Scale::Minor);
+            r.run(0);
+            for (int note : { 57, 60, 62 })          // La Do Re, un temps chacune
+            {
+                r.on(note);
+                r.run(6000 * 2, block);
+                r.off(note);
+                r.run(6000 * 2, block);
+            }
+            REQUIRE(r.ons().size() == 3);
+            r.run(6000 * 16 * 6, block);
+
+            const auto ons = r.ons();
+            const std::vector<int> notes { 57, 60, 62,   60, 64, 65,   57, 53, 52,
+                                           59, 62, 64,   57, 60, 57 };
+            REQUIRE(ons.size() == notes.size());
+            for (std::size_t i = 0; i < notes.size(); ++i)
+            {
+                REQUIRE(ons[i].note == notes[i]);
+                const auto expected = static_cast<int64_t>(i / 3 * 16 + i % 3 * 4) * 6000;
+                REQUIRE(ons[i].time == expected);
+            }
+            REQUIRE(r.soundingNotes().empty());
+        }
+}
+
+TEST_CASE("MelodyAssistant -- continuer : rejouer reprend la main", "[assist]")
+{
+    Rig r;
+    r.transport.play();
+    r.assistant.setConfig(Mode::Continue, kA, Scale::Minor);
+    r.on(57); r.run(6000 * 2); r.off(57);
+    r.run(6000 * 15);
+    REQUIRE(r.ons().size() == 2);                    // la suite a commence
+    r.on(64);
+    REQUIRE(r.soundingNotes() == std::vector<int>{ 64 });
+    r.run(6000 * 40);
+    REQUIRE(r.soundingNotes() == std::vector<int>{ 64 });   // rien tant que la note est tenue
+    r.off(64);
+    r.run(6000 * 16 * 6);
+    for (const auto& e : r.ons())
+        REQUIRE(MelodyAssistant::snapToScale(e.note, kA, Scale::Minor) == e.note);
+    REQUIRE(r.soundingNotes().empty());
+}
+
+TEST_CASE("MelodyAssistant -- continuer : jeu au hasard, dans la gamme et sans note bloquee", "[assist]")
+{
+    unsigned seed = 1;
+    const auto rnd = [&seed](int n) { seed = seed * 1103515245u + 12345u; return static_cast<int>((seed >> 16) % static_cast<unsigned>(n)); };
+    for (int root = 0; root < 12; ++root)
+        for (auto scale : { Scale::Major, Scale::Minor, Scale::Dorian })
+        {
+            Rig r;
+            r.swing = 0.4f;
+            r.assistant.setConfig(Mode::Continue, root, scale);
+            std::vector<int> held;
+            for (int i = 0; i < 150; ++i)
+            {
+                const int what = rnd(20);
+                if (what < 9)       { const int n = rnd(127) + 1;
+                                      if (std::find(held.begin(), held.end(), n) == held.end()) { held.push_back(n); r.on(n); } }
+                else if (what < 17) { if (! held.empty()) { r.off(held.back()); held.pop_back(); } }
+                else if (what == 17) r.transport.play();
+                else if (what == 18) r.transport.stop();
+                else                 r.transport.setBpm(60 + rnd(120));
+                r.run(rnd(3) == 0 ? rnd(200000) : rnd(9000), 1 + rnd(2000));
+            }
+            for (int n : held) r.off(n);
+            r.run(48000 * 40, 1024);
+            REQUIRE(r.soundingNotes().empty());
+            for (const auto& e : r.ons())
+                REQUIRE(MelodyAssistant::snapToScale(e.note, root, scale) == e.note);
+        }
+}
+
+TEST_CASE("MelodyAssistant -- continuer : la suite part toujours du premier temps", "[assist]")
+{
+    // Derniere note relachee a divers moments.
+    for (int release : { 5, 12, 15, 16, 17 })
+        for (int shift : { -1000, 0, 1000 })
+        {
+            Rig r;
+            r.transport.play();
+            r.assistant.setConfig(Mode::Continue, kA, Scale::Minor);
+            r.on(57);
+            r.run(6000 * release + shift);
+            r.off(57);
+            r.run(6000 * 17);
+            REQUIRE(r.ons().size() >= 2);
+            REQUIRE(r.ons()[1].note == 60);                       // la tierce, premiere note de la suite
+            REQUIRE(r.ons()[1].time >= 6000 * 16);
+            REQUIRE(r.ons()[1].time <= 6000 * 17 + 1000);
+        }
+}
+
+TEST_CASE("MelodyAssistant -- continuer : phrase a cheval sur la mesure gardee entiere", "[assist]")
+{
+    Rig r;
+    r.transport.play();
+    r.assistant.setConfig(Mode::Continue, kA, Scale::Minor);
+    r.run(6000 * 8);
+    r.on(57); r.run(6000 * 4); r.off(57);
+    r.run(6000 * 6);                                 // deborde sur la mesure suivante
+    r.on(60); r.run(6000 * 4); r.off(60);
+    r.run(6000 * 36);
+    const auto ons = r.ons();
+    REQUIRE(ons[ons.size() - 1].note == 60);         // La transpose a la tierce, pas 8 de la suite (48)
+    REQUIRE(ons[ons.size() - 1].time == 6000 * 56);
+    REQUIRE(ons.size() == 3);
+}
+
+TEST_CASE("MelodyAssistant -- continuer : jeu lent a la souris, la suite attend la fin", "[assist]")
+{
+    // 128 BPM, une note toutes les 0,4 a 1 s : la phrase passe plusieurs mesures.
+    for (double gap : { 0.4, 0.6, 0.8, 1.0 })
+        for (int startMs = 0; startMs < 1900; startMs += 100)
+        {
+            Rig r;
+            r.transport.setBpm(128);
+            r.transport.play();
+            r.assistant.setConfig(Mode::Continue, kA, Scale::Minor);
+            r.run(48LL * startMs, 480);
+            const std::vector<int> played { 57, 60, 64, 62 };
+            for (int note : played)
+            {
+                r.on(note);
+                r.run(48000 / 5, 480);
+                r.off(note);
+                r.run(static_cast<int64_t>(48000 * (gap - 0.2)), 480);
+            }
+            REQUIRE(r.ons().size() == played.size());      // rien ne s'est intercale
+            r.run(48000 * 25, 480);
+            // Deux passages au moins, avec toutes les notes ; premier : a la tierce.
+            const auto ons = r.ons();
+            REQUIRE(ons.size() >= 3 * played.size());
+            REQUIRE(ons[4].note == 60);
+            REQUIRE(ons[5].note == 64);
+            REQUIRE(ons[6].note == 67);
+            REQUIRE(ons[7].note == 65);
+            REQUIRE(ons.back().note % 12 == kA);
+            REQUIRE(r.soundingNotes().empty());
+        }
 }

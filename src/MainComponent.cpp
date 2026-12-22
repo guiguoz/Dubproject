@@ -804,6 +804,7 @@ MainComponent::MainComponent()
     assistCombo_.addItem("Assistant : accord", 2);
     assistCombo_.addItem(juce::String::fromUTF8("Assistant : motif rythm\xc3\xa9"), 3);
     assistCombo_.addItem(juce::String::fromUTF8("Assistant : motif a\xc3\xa9r\xc3\xa9"), 4);
+    assistCombo_.addItem("Assistant : continuer", 5);
     assistCombo_.setSelectedId(1, juce::dontSendNotification);
     assistCombo_.onChange = [this] { updateMelodyAssistant(); };
     addAndMakeVisible(assistCombo_);
@@ -928,7 +929,9 @@ void MainComponent::updateMidiMonitor()
 
     midiMonitorLabel_.setText(lastNotesIn_.isEmpty()
                                   ? midiManager_.deviceStatus()
-                                  : juce::String::fromUTF8("Jou\xc3\xa9 : ") + lastNotesIn_
+                                  : (melodyAssistant_.isContinuing()
+                                         ? juce::String("L'assistant continue")
+                                         : juce::String::fromUTF8("Jou\xc3\xa9 : ") + lastNotesIn_)
                                         + juce::String::fromUTF8("   \xe2\x86\x92   Serum : ") + lastNotesOut_,
                               juce::dontSendNotification);
 }
