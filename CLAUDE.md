@@ -141,6 +141,7 @@ API : `Sampler::setSidechainPair(source, target)` / `clearSidechain()` — GUI t
 - **Plein écran** : double-clic sur zone vide de l'UI → fullscreen ;
   Escape → retour fenêtre (géré dans `Main.cpp::MainWindow::keyPressed`).
 - **`SpatialVisualization` supprimée** : composant retiré (cercles KICK/BASS invisibles, inutilisable). `applyScene()` ne gère plus de visualisation spatiale.
+- **Thème Satin Dark & Bleu Glacier** : palette centralisée dans `Colours.h`. Couleurs sémantiques : `aiBadge #67E8F9` (accents texte), `neonCyan #22D3EE` (LEDs/glow), `cardBorder #193547` (séparateurs/pads off), `bgInput #04080C` (zones encastrées). VU-mètres full glacier (plus de rouge). Step-pads : 3 familles — Cyan Glacier `#22D3EE` (MST/KCK/SYN), Bleu Arctique `#38BDF8` (SNR/PAD/PRC), Teal Givré `#2DD4BF` (BSS/HAT/DRM). Boutons JUCE standard via `SaxOsLookAndFeel::drawButtonBackground()` : gradient satin + reflet interne ; couleur active = `buttonOnColourId.brighter/darker` → chaque piste garde sa teinte.
 - **Magic mix normalise Serum** : après chaque run IA, si Serum est chargé et actif
   (RMS > 0.01), `serumUserGain_` est calé vers −14 dBFS RMS (`kSerumTargetRms = 0.20`),
   clampé à `[0.2, 3.0]`. Persisté dans `sc.serumGain`. Les réglages MIDI learn manuels
@@ -181,7 +182,8 @@ API : `Sampler::setSidechainPair(source, target)` / `clearSidechain()` — GUI t
 | `src/dsp/StepSequencer.h` | Patterns + quantisation bar-boundary |
 | `src/dsp/SerumHost.h/.cpp` | Hôte VST3 + AudioProcessorListener |
 | `src/ui/ScaleStaffComponent.h/.cpp` | Portée musicale (gammes jouables selon tonalité) |
-| `src/ui/Colours.h` | Palette UI (`SaxFXColours::accent`, `aiBadge`, `neonCyan`…) |
+| `src/ui/Colours.h` | Palette UI — **Satin Dark & Bleu Glacier** : `background #060B10`, `aiBadge #67E8F9`, `neonCyan #22D3EE`, `cardBorder #193547`, VU glacier |
+| `src/ui/SaxOsLookAndFeel.h/.cpp` | Thème JUCE — boutons satin `#152836→#0B1620`, actifs `buttonOnColourId.brighter→darker`, reflet interne |
 | `src/ui/AutoMixBadge.h` | Badge pill AutoMix (Disabled/Working/Active) — remplace PixelCloudComponent |
 | `src/engine/AutoMixDub.h/.cpp` | AutoMix V2 — LUFS RMS, sidechain kick, gain/send rampes, authority, pré-amorçage |
 | `docs/project-format.md` | Schéma JSON `.saxfx` v26 |

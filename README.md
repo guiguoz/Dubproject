@@ -73,19 +73,18 @@ without retraining. Slot 8 uses a heuristic path: `ContentType::LOOP` EQ preset
   (`manualTypeOverride_[9]` in `MainComponent`); "Auto-detect" reverts to fixed role
 - Fallback to heuristic rules when ONNX models unavailable
 
-### UI: DubEngine Neon Dark Theme
+### UI: Satin Dark & Bleu Glacier
 
-- Near-black backgrounds (#0A0A0A, #131314, #1C1B1C)
-- Neon green primary (#4CDFA8) with per-effect accent colours
-- App logo embedded via `juce_add_binary_data`, displayed in header
-- Dark metal rotary knobs with neon value arcs and glow
-- **NeonButton**: glow multi-pass (3 concentric layers) + configurable hover animation (80 ms fade-in; per-instance fade-out: 60 ms default, 0 ms instant for Edit/Mute/Solo)
-- **Waveform preview** in each loaded slot: peak envelope (200 bins), gradient cyan→green, symmetric vertical bars
-- **Playhead animation**: white vertical line tracking sample read position in real time
-- VU meter with exponential smoothing (attack 0.3, release 0.05)
-- Per-slot button accent colours: Load=green, Edit=cyan, Mute=red, Solo=amber
-- `SaxFXLayout` / `AnimatedValue` design system files
-- Inter font family, uppercase tracking labels
+- Fond `#060B10`, sidebar dégradé `#101F2B → #070E14`
+- Accent typographique `#67E8F9` (glacier clair), LED/glow `#22D3EE`, séparateurs `#193547`
+- **Boutons satin** (`SaxOsLookAndFeel`) : gradient `#152836→#0B1620` (off), `#1B3447→#10202E` (hover), actif = `buttonOnColourId.brighter→darker` + reflet interne
+- **NeonButton** : glow multi-pass (3 couches) + hover cubic-out 80 ms ; accent = `#67E8F9` par défaut
+- **Step-pads** — 3 familles chromatiques : Cyan Glacier `#22D3EE` (MST/KCK/SYN), Bleu Arctique `#38BDF8` (SNR/PAD/PRC), Teal Givré `#2DD4BF` (BSS/HAT/DRM)
+- **VU-mètres** : glacier `#06B6D4 → #22D3EE → #38BDF8` (plus de rouge)
+- **Waveform preview** : enveloppe 200 bins, gradient `neonCyan → aiBadge`, barres symétriques
+- **Playhead** : ligne glacier `#22D3EE` ; beat-dots inactifs `#193547`
+- App logo en header, knobs rotary satin + arc glacier
+- `SaxFXLayout` / `AnimatedValue` / `Colours.h` design system
 
 ### Sample Editor
 
@@ -452,8 +451,8 @@ AKAI EWI USB (MIDI in) + Focusrite Scarlett (audio in optionnel)
 
 | Feature | Description |
 |---------|-------------|
-| NeonButton | Custom `TextButton` subclass with 3-layer glow + cubic-out hover (80 ms in, configurable out via `setFadeOutMs`); per-type accent: Load=green, Edit=cyan, Mute=red, Solo=amber; Edit/Mute/Solo snap off instantly |
-| Waveform preview | 200-bin peak envelope drawn in each slot LCD zone; gradient cyan→green, symmetric bars |
+| NeonButton | Custom `TextButton` subclass with 3-layer glow + cubic-out hover (80 ms in, configurable out via `setFadeOutMs`); accent `#67E8F9` glacier; Mute=red, Solo=amber; Edit/Mute/Solo snap off instantly |
+| Waveform preview | 200-bin peak envelope drawn in each slot LCD zone; gradient `neonCyan → aiBadge`, symmetric bars |
 | Playhead animation | `Sampler::getSlotPlayheadRatio()` feeds a white vertical line that tracks sample read position at 30 fps |
 | Design system | `SaxFXLayout.h` (spacing, radii, borders), `AnimatedValue.h` (cubic-out helper) |
 | Sample editor | `[ED]` button per slot opens waveform + trim dialog: draggable IN/OUT markers, Play/Stop preview, Apply reloads trimmed PCM |
